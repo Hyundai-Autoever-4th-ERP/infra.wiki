@@ -11,3 +11,15 @@
 예를 들어 부품 Job에서 `EKS`를 고르면 배포 스크립트는 kubeconfig가 서울의 `erp-demo` 클러스터를 가리키는지, namespace도 `erp-demo`인지 먼저 확인한다. 그다음 `erp-item` 이미지만 교체하고 rollout 결과를 기다린다. Gateway Job의 기본 동작은 빌드와 헬스체크다.
 
 이 분기는 현재 로컬 파이프라인에 작성돼 있다. D-7에는 개발 EC2에서 실행 중인 부품 이미지 버전을 기록한 뒤 Jenkins에서 EKS 배포를 한 번 실행한다. 시연 Deployment의 digest만 바뀌었는지 양쪽을 대조해야 배포 대상 분리를 확인할 수 있다.
+
+## Jenkins가 성공했다고 하면 어디까지 성공한 걸까?
+
+Jenkins는 빌드 이미지를 ECR에 올린 뒤 digest를 조회하고, 선택한 Deployment의 이미지 주소에 그 digest를 넣는다. 같은 태그를 나중에 다른 빌드가 사용해도 이번에 배포한 내용을 식별할 수 있다. 그 뒤 최대 180초 동안 rollout 결과를 기다린다.
+
+리허설에서는 부품 배포 전후에 다음 명령으로 시연 환경이 가리키는 이미지를 기록한다.
+
+```sh
+kubectl --context erp-demo -n erp-demo get deployment erp-item   -o jsonpath='{.spec.template.spec.containers[*].image}{"\n"}'
+```
+
+Jenkins 로그의 ECR digest, 위 명령의 결과, 개발 EC2에서 실행 중인 이미지 세 가지를 비교한다. EKS 쪽 digest가 새 빌드와 일치하고 개발 EC2 쪽이 배포 전과 같아야 의도한 결과다. 배포 도중 `Forbidden`이 나오면 Jenkins가 쓰는 IAM 역할의 EKS Access Entry와 해당 그룹에 연결한 namespace 권한을 확인한다.
