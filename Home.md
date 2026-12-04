@@ -8,9 +8,7 @@
 
 목록이 비어 있어도 HTTP 200이고 `data.content`가 배열이면 조회 검사는 통과한다. 배포가 실패했다면 Jenkins 로그에서 새 이미지가 처음 실패한 단계를 찾는다. 마지막에 찍힌 복구 메시지는 직전 버전의 상태를 알려 준다.
 
-### 부품 조회 시 참고
-
-목록에서 사용 중인 부품만 보려면 `active=true`, 중단한 부품만 보려면 `active=false`를 쓴다. 생략하면 두 상태가 모두 조회된다. 품번으로 상세 조회하면 사용을 중단한 뒤에도 기록을 확인할 수 있다. [부품 API 통합 테스트](https://github.com/Hyundai-Autoever-4th-ERP/erp-item/blob/1ddcb4dd8f64f47213404815a508626755aff697/src/test/java/erp/item/integration/ItemApiIntegrationTest.java#L53-L79)
+> **[부품 조회 메모](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/item-deactivation)** · 목록에서 `active=true`는 사용 중인 부품, `active=false`는 중단한 부품을 보여 준다. 조건을 생략하면 둘 다 보인다. 중단한 품번도 상세 조회할 수 있다.
 
 ---
 
