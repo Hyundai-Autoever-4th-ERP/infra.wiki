@@ -1,7 +1,22 @@
 # 같은 주문 승인 이벤트가 두 번 도착하면?
 
-주문 승인 알림을 보낸 쪽에서 응답을 받지 못하면 같은 이벤트를 다시 보낼 수 있다. 이때 직원의 알림함에 같은 주문이 두 줄 생기면 한 건이 두 번 승인된 것처럼 보인다.
+**같은 이벤트를 같은 직원에게 다시 보내면 알림은 한 건만 남는다.** 중복을 판단하는 키는 `eventId`와 수신자 사번의 조합이다. 덕분에 같은 주문을 두 직원에게 알려야 할 때는 각자 한 건씩 받을 수 있다. [알림 저장·중복 판정 코드](https://github.com/Hyundai-Autoever-4th-ERP/erp-notification/blob/f52f459316f07b2d3bb26f20df674727d4981c1a/src/main/java/erp/notification/repository/NotificationRepository.java#L26-L48)
 
-알림 서비스는 발신 서비스가 보낸 `eventId`로 재전송을 구분한다. 처음 받으면 알림과 인앱 전달 기록을 한 트랜잭션에 저장한다. 이미 받은 ID면 기존 내용과 대조한다. 내용까지 같으면 처음과 같은 접수 결과를 돌려주고, 같은 ID에 다른 내용이 들어오면 충돌로 처리한다. [이벤트 접수 코드](https://github.com/Hyundai-Autoever-4th-ERP/erp-notification/blob/f52f459316f07b2d3bb26f20df674727d4981c1a/src/main/java/erp/notification/service/NotificationService.java)
+## 같은 이벤트 ID로 보냈을 때
 
-테스트에는 주문 두 건이 나온다. 같은 ID로 `SO-1` 승인 이벤트를 두 번 보내고, 수신자의 미읽음 알림이 한 건인지 확인한다. DB의 전달 기록도 한 건인지 따로 센다. 이어서 ID는 그대로 두고 주문만 `SO-2`로 바꾸면 접수가 거절돼야 한다. 이 마지막 검사 덕분에 발신 서비스가 실수로 ID를 재사용해도 두 번째 주문이 조용히 누락되지 않는다. [알림 재전송 테스트](https://github.com/Hyundai-Autoever-4th-ERP/erp-notification/blob/f52f459316f07b2d3bb26f20df674727d4981c1a/src/test/java/erp/notification/NotificationServiceTest.java)
+아래 요청은 위에서부터 차례로 보낸다고 가정한다. 재전송할 때는 발생 시각도 처음과 같다.
+
+| 보낸 이벤트 | 접수 결과 |
+| --- | --- |
+| 직원 A에게 주문 `SO-1` 승인 | **202** · A에게 첫 알림 생성 |
+| A에게 같은 내용 재전송 | **202** · A의 알림은 여전히 한 건 |
+| A에게 주문만 `SO-2`로 바꿔 전송 | **409** · `EVENT_CONFLICT`, 새 알림 없음 |
+| 직원 B에게 원래 주문 `SO-1` 승인 | **202** · B에게 첫 알림 생성 |
+
+같은 키가 다시 들어오면 이벤트 종류, 원본 종류, 원본 ID, 발생 시각을 비교한다. 발신 서비스가 응답을 놓쳤다면 처음 보낸 값을 그대로 재전송하면 된다. `409`를 받았다면 서로 다른 이벤트에 같은 키를 썼는지 확인한다. [접수 처리](https://github.com/Hyundai-Autoever-4th-ERP/erp-notification/blob/f52f459316f07b2d3bb26f20df674727d4981c1a/src/main/java/erp/notification/service/NotificationService.java#L24-L36)
+
+테스트는 첫 세 요청을 다룬다. 같은 내용을 두 번 접수한 뒤 미읽음 알림과 인앱 전달 기록을 각각 세어 둘 다 한 건인지 확인하고, 주문만 바꾸면 충돌하는지 검사한다. [재전송 테스트](https://github.com/Hyundai-Autoever-4th-ERP/erp-notification/blob/f52f459316f07b2d3bb26f20df674727d4981c1a/src/test/java/erp/notification/NotificationServiceTest.java#L30-L41)
+
+---
+
+[위키 홈](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki) · [배포 판정과 복구](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-rollback)

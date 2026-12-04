@@ -1,11 +1,20 @@
-# 사용을 중단한 부품은 어디에서 조회할 수 있을까?
+# 사용을 중단한 부품은 어디에서 보일까?
 
-본사가 부품 사용을 중단하면 지점 직원이 사용 가능한 부품을 검색할 때 그 품목은 빠져야 한다. 한편 예전에 쓰던 품번으로 상세 조회를 하면 어떤 부품이었는지 확인할 수 있어야 한다. 부품 API는 이 두 경우를 `active`로 구분한다.
+**사용 가능한 부품만 보여 주는 화면은 목록 요청에 `active=true`를 넣어야 한다.** 이 조건을 생략하면 중단한 품번도 검색 결과에 나온다. [목록 필터 구현](https://github.com/Hyundai-Autoever-4th-ERP/erp-item/blob/1ddcb4dd8f64f47213404815a508626755aff697/src/main/java/erp/item/repository/ItemRepository.java#L18-L40)
 
-| 직원이 하는 일 | API에서 확인할 결과 |
+## 같은 품번으로 확인하기
+
+본사 관리자가 `PATCH /api/v1/items/{sku}`에 `{"active": false}`를 보내 사용을 중단한다. 그다음 지점 직원이 같은 품번을 조회하면 요청에 따라 결과가 달라진다.
+
+| 조회 방법 | 중단한 품번 |
 | --- | --- |
-| 본사 담당자가 기존 품번에 `PATCH`로 `active: false`를 보낸다 | 응답에서 `active`가 `false`로 바뀐다. |
-| 지점 직원이 같은 품번을 `active=true`로 검색한다 | 사용 가능한 부품 목록에서 해당 품번이 빠진다. |
-| 지점 직원이 품번으로 상세 조회한다 | 같은 부품을 조회할 수 있고 사용 중단 상태가 표시된다. |
+| 목록에서 `active=true` | 제외된다 |
+| 목록에서 `active=false` | 검색 조건에 맞으면 나온다 |
+| 목록에서 `active` 생략 | 검색 조건에 맞으면 나온다 |
+| 상세 `GET /api/v1/items/{sku}` | HTTP 200, `data.active`는 `false` |
 
-통합 테스트는 한 품번을 등록한 뒤 지점 직원으로 조회하고, 본사 관리자로 단가와 사용 상태를 바꾼다. 마지막에 같은 지점 직원으로 상세와 목록을 다시 조회한다. 이 순서로 검사하면 수정 응답만 정상이고 검색 결과에는 여전히 노출되는 문제도 잡을 수 있다. [부품 API 통합 테스트](https://github.com/Hyundai-Autoever-4th-ERP/erp-item/blob/1ddcb4dd8f64f47213404815a508626755aff697/src/test/java/erp/item/integration/ItemApiIntegrationTest.java)
+통합 테스트는 본사 관리자가 부품을 수정한 뒤 **같은 지점 직원**으로 상세와 활성 목록을 차례로 조회한다. 상세에는 변경된 단가와 사용 상태가 남고, 활성 목록에서는 그 품번이 빠지는지 확인한다. [부품 API 통합 테스트](https://github.com/Hyundai-Autoever-4th-ERP/erp-item/blob/1ddcb4dd8f64f47213404815a508626755aff697/src/test/java/erp/item/integration/ItemApiIntegrationTest.java#L53-L79)
+
+---
+
+[위키 홈](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki) · [알림 중복 접수](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/notification-retry)
