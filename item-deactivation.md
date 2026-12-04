@@ -15,6 +15,8 @@
 
 통합 테스트는 본사 관리자가 부품을 수정한 뒤 **같은 지점 직원**으로 상세와 활성 목록을 차례로 조회한다. 상세에는 변경된 단가와 사용 상태가 남고, 활성 목록에서는 그 품번이 빠지는지 확인한다. [부품 API 통합 테스트](https://github.com/Hyundai-Autoever-4th-ERP/erp-item/blob/1ddcb4dd8f64f47213404815a508626755aff697/src/test/java/erp/item/integration/ItemApiIntegrationTest.java#L53-L79)
 
+**중단한 부품은 활성 목록에서 빠지고, 품번 상세에는 남는다.** 지점의 사용 가능 목록에 중단품이 보인다면 먼저 목록 요청에 `active=true`가 들어갔는지 확인한다.
+
 ---
 
 [위키 홈](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki) · [알림 중복 접수](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/notification-retry)

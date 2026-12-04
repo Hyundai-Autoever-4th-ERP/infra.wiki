@@ -26,7 +26,7 @@ flowchart TD
 | 목록 `GET`이 401 또는 403 | 해당 요청에 보낸 토큰의 유효성(401), 계정의 조회 권한(403) |
 | `expected a list at data.content` | 응답에서 `content`가 `data` 아래 배열인지 |
 
-`Rollback health UP`은 **직전 이미지로 돌아간 컨테이너가 헬스체크를 통과했다**는 뜻이다. 복구 단계에서는 목록 API를 다시 호출하지 않는다. 복구 후 실제 조회까지 확인하려면 같은 목록 요청을 다시 보낸다. [이미지 교체와 복구 처리](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/758b35a797d18ed4e65cb0dee7c869d55938715c/deploy/deploy-service.sh#L218-L233)
+**배포가 실패하면 Jenkins 콘솔에서 새 이미지가 처음 실패한 단계부터 본다.** 예를 들어 로그인 401 뒤에 `Rollback health UP`이 찍혔다면, 검증 계정의 로그인 실패 때문에 새 버전이 배포되지 않았고 직전 버전은 다시 기동된 것이다. 복구 단계는 헬스체크까지만 수행하므로 직원이 실제로 조회할 수 있는지는 같은 목록 요청으로 확인한다. [이미지 교체와 복구 처리](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/758b35a797d18ed4e65cb0dee7c869d55938715c/deploy/deploy-service.sh#L218-L233)
 
 ---
 

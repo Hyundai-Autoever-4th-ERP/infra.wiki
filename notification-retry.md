@@ -13,9 +13,11 @@
 | A에게 주문만 `SO-2`로 바꿔 전송 | **409** · `EVENT_CONFLICT`, 새 알림 없음 |
 | 직원 B에게 원래 주문 `SO-1` 승인 | **202** · B에게 첫 알림 생성 |
 
-같은 키가 다시 들어오면 이벤트 종류, 원본 종류, 원본 ID, 발생 시각을 비교한다. 발신 서비스가 응답을 놓쳤다면 처음 보낸 값을 그대로 재전송하면 된다. `409`를 받았다면 서로 다른 이벤트에 같은 키를 썼는지 확인한다. [접수 처리](https://github.com/Hyundai-Autoever-4th-ERP/erp-notification/blob/f52f459316f07b2d3bb26f20df674727d4981c1a/src/main/java/erp/notification/service/NotificationService.java#L24-L36)
+같은 키가 다시 들어오면 이벤트 종류, 원본 종류, 원본 ID, 발생 시각을 비교한다. [접수 처리](https://github.com/Hyundai-Autoever-4th-ERP/erp-notification/blob/f52f459316f07b2d3bb26f20df674727d4981c1a/src/main/java/erp/notification/service/NotificationService.java#L24-L36)
 
 테스트는 첫 세 요청을 다룬다. 같은 내용을 두 번 접수한 뒤 미읽음 알림과 인앱 전달 기록을 각각 세어 둘 다 한 건인지 확인하고, 주문만 바꾸면 충돌하는지 검사한다. [재전송 테스트](https://github.com/Hyundai-Autoever-4th-ERP/erp-notification/blob/f52f459316f07b2d3bb26f20df674727d4981c1a/src/test/java/erp/notification/NotificationServiceTest.java#L30-L41)
+
+**같은 승인 이벤트가 두 번 도착해도 해당 직원에게 남는 알림은 한 건이다.** 주문 서비스가 접수 응답을 놓쳤다면 수신자와 발생 시각을 포함해 처음 보낸 이벤트를 그대로 재전송하면 된다. 두 번째 요청에서 `409`가 왔다면 같은 직원과 이벤트 ID로 어떤 값이 달라졌는지 확인한다.
 
 ---
 

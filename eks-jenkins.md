@@ -22,4 +22,6 @@ Jenkins는 빌드 이미지를 ECR에 올린 뒤 digest를 조회하고, 선택�
 kubectl --context erp-demo -n erp-demo get deployment erp-item   -o jsonpath='{.spec.template.spec.containers[*].image}{"\n"}'
 ```
 
-Jenkins 로그의 ECR digest, 위 명령의 결과, 개발 EC2에서 실행 중인 이미지 세 가지를 비교한다. EKS 쪽 digest가 새 빌드와 일치하고 개발 EC2 쪽이 배포 전과 같아야 의도한 결과다. 배포 도중 `Forbidden`이 나오면 Jenkins가 쓰는 IAM 역할의 EKS Access Entry와 해당 그룹에 연결한 namespace 권한을 확인한다.
+배포 도중 `Forbidden`이 나오면 Jenkins가 쓰는 IAM 역할의 EKS Access Entry와 해당 그룹에 연결한 namespace 권한을 확인한다.
+
+**설계대로라면 EKS에 부품을 배포해도 개발 EC2의 부품 버전은 그대로다.** 실제로 분리됐다고 판단하려면 리허설에서 두 값을 대조해야 한다. EKS Deployment는 Jenkins가 방금 발행한 digest를 가리키고, 개발 EC2는 배포 전에 기록한 이미지를 계속 실행해야 한다. 이 글에서 확인한 범위는 로컬 파이프라인 설정까지다.
