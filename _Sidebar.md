@@ -1,6 +1,5 @@
 [위키 홈](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki)
 
-- [부품 사용 중단](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/item-deactivation)
 - [알림 중복 접수](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/notification-retry)
 - [배포 판정과 복구](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-rollback)
 
