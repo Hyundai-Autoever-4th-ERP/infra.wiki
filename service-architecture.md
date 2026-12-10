@@ -11,6 +11,7 @@ flowchart TD
         host["호스트 Nginx"] --> gw["활성 Gateway"]
         gw -->|API 경로별 전달| router["공용 내부 Nginx · domain-router"]
         router --> auth["Auth · 인증"]
+        auth -.->|Auth 전용망 · 연결 준비| redis[("Redis · redis:6379")]
         router --> item["Item · 부품"]
         router --> inv["Inventory · 재고"]
         router --> proc["Procurement · 구매"]
@@ -21,6 +22,8 @@ flowchart TD
 ```
 
 직원이 로그인하면 요청은 Gateway와 내부 Nginx를 거쳐 Auth로 간다. 이후 부품 목록(`GET /api/v1/items`)을 열면 Gateway의 AccessToken 필터가 토큰을 검증하고, Item이 권한을 확인한 뒤 부품 DB에서 목록을 읽는다. 슬롯을 전환해도 브라우저의 API 주소는 같다.
+
+Auth의 Blue·Green 슬롯은 전용 내부망에서 `redis:6379` 한 대를 공유한다. 점선은 배포된 Redis 접속 경로다. Auth #17 기준 Refresh Token은 PostgreSQL의 `refresh_token` 테이블에 저장한다. [개발 서버 Redis 설정](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/compose.dev.yaml)
 
 ## 서비스에서 다른 서비스를 호출할 때
 
