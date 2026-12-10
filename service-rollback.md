@@ -35,7 +35,15 @@ curl -fsS -D - -o /dev/null https://cog-erp.duckdns.org/docs/item | grep -Ei '^(
 
 [인프라 변경 PR #23](https://github.com/Hyundai-Autoever-4th-ERP/infra/pull/23) · [개발 배포 빌드 #24](https://cog-jenkins.duckdns.org/job/erp-dev-release/24/) · [서비스별 API 검사 코드](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/deploy/check-dev-api.sh)
 
-도메인 전환 후 Gateway와 Swagger 실행을 다시 검증했다. [개발 배포 빌드 #25](https://cog-jenkins.duckdns.org/job/erp-dev-release/25/)
+도메인 전환 후 Gateway와 Swagger 실행을 확인했다. [도메인 전환 빌드 #25](https://cog-jenkins.duckdns.org/job/erp-dev-release/25/) · [후속 검증 빌드 #26](https://cog-jenkins.duckdns.org/job/erp-dev-release/26/)
+
+### Sales 개발 DB와 주문 API
+
+| 12월 10일 검증 대상 | 결과 |
+| --- | --- |
+| 개발 RDS의 `sales_db` | 기존 주문 테이블에 `branch_code`가 없어 #8의 인덱스 생성이 실패했다. 테이블 구조를 복사한 PostgreSQL 17에서 변경 SQL과 주문·품목 저장을 검증한 뒤 개발 DB에 반영했다. 반영 전후 주문·품목은 각각 0건이었다. |
+| [Sales #8의 `cc73ecd`](https://github.com/Hyundai-Autoever-4th-ERP/erp-sales/pull/8) | 해당 커밋을 개발 DB에 연결해 별도로 기동했다. 헬스 체크는 `UP`, OpenAPI에는 주문 생성·목록·요약 경로가 표시됐다. 검증 인스턴스는 확인 후 종료했다. |
+| 공개 Gateway | 16:53 기준 [Sales 명세](https://cog-erp.duckdns.org/docs/sales)의 `paths`는 비어 있었다. #8 배포 후에는 통합 Swagger에서 조회 권한이 있는 직원으로 로그인해 `GET /api/v1/sales-orders?size=10`의 HTTP 200과 `data.content` 배열을 확인한다. |
 
 ## Jenkins 로그에서 처음 볼 줄
 
