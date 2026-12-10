@@ -18,4 +18,4 @@ Gateway와 업무 서비스 6개의 슬롯 전환 절차, Jenkins 중단 시 복
 
 ---
 
-[이전 운영 기록과 EKS 시연 준비](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/reference-notes)
+[개발 EC2 운영 기록](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/reference-notes)

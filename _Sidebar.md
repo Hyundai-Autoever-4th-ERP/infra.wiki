@@ -5,4 +5,4 @@
 - [알림 중복 접수](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/notification-retry)
 - [배포 판정과 복구](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-rollback)
 
-[이전 운영 기록과 EKS 시연 준비](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/reference-notes)
+[개발 EC2 운영 기록](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/reference-notes)

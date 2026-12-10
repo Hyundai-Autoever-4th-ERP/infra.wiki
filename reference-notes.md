@@ -1,17 +1,4 @@
-# 이전 운영 기록과 EKS 시연 준비
-
-EKS 글은 시연을 준비하며 로컬에서 검토한 설계다. 개발 EC2에서 부품과 알림을 배포하는 절차는 [개발 서버 배포와 복구](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-rollback)에서 확인할 수 있다.
-
-## EKS 시연 준비
-
-| 주제 | 글 |
-| --- | --- |
-| 시연 비용 | [워커만 끄면 시연 비용도 멈출까?](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/eks-cost) |
-| 네트워크 | [워커는 한 대인데 왜 서브넷을 두 개 잡았을까?](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/eks-network) |
-| Jenkins 배포 | [EKS에 부품을 배포하면 개발 EC2도 바뀔까?](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/eks-jenkins) |
-| 서비스 연동 | [부품 Pod가 떴다. 로그인한 직원도 부품을 조회할 수 있을까?](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/eks-item-request) |
-
-## 개발 EC2 운영
+# 개발 EC2 운영 기록
 
 | 주제 | 글 |
 | --- | --- |
