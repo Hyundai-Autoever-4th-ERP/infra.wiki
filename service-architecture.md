@@ -52,4 +52,12 @@ flowchart LR
 
 표에는 자기 자신과 외부 요청을 중계하는 Gateway를 제외했다. 예를 들어 Procurement에서 Inventory의 API를 연동하면 `http://erp-inventory:8083`을 기본 주소로 쓸 수 있다. 실제 호출에는 배포된 API 경로와 그 API가 요구하는 권한이 필요하다. 내부 알림 발신의 경우 Notification이 발신 서비스와 토큰 주체, 발신 권한도 확인한다.
 
+### 서비스 간 동기 HTTP 호출은 RestClient로
+
+새 연동은 **호출하는 서비스**에 구현한다. Sales는 요청서에 담긴 SKU를 모아 Item에 한 번의 GET 요청으로 조회한다.
+
+1. `ItemClient.findBySkus(...)`처럼 업무 메서드를 인터페이스로 정의하고, HTTP 요청은 `HttpItemClient`에 모은다. [Sales 인터페이스](https://github.com/Hyundai-Autoever-4th-ERP/erp-sales/blob/f3c4d46/src/main/java/erp/sales/client/item/ItemClient.java) · [RestClient 의존성](https://github.com/Hyundai-Autoever-4th-ERP/erp-sales/blob/f3c4d46/build.gradle#L27)
+2. `RestClient.Builder`에 내부 고정 주소와 타임아웃을 설정한다. Sales의 `ITEM_SERVICE_URL` 기본값은 `http://erp-item:8082`이고, 연결은 3초, 응답은 5초까지 기다린다. [주소 설정](https://github.com/Hyundai-Autoever-4th-ERP/erp-sales/blob/f3c4d46/src/main/resources/application.yaml#L26) · [클라이언트 생성](https://github.com/Hyundai-Autoever-4th-ERP/erp-sales/blob/f3c4d46/src/main/java/erp/sales/client/item/HttpItemClient.java#L31-L45)
+3. 호출할 API의 인증·오류 규약을 확인한다. Sales의 부품 조회는 로그인 사용자의 Bearer 토큰을 전달하고, Item의 401은 401로, 연결 실패·타임아웃은 503으로 응답한다. 내부 알림 발신에는 발신 서비스 토큰을 사용한다. [Sales 요청·오류 처리](https://github.com/Hyundai-Autoever-4th-ERP/erp-sales/blob/f3c4d46/src/main/java/erp/sales/client/item/HttpItemClient.java#L61-L96)
+
 [Gateway 라우팅 설정](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/api-gateway/src/main/resources/application.yml) · [슬롯과 내부 네트워크 설정](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/compose.blue-green.yaml) · [배포 판정과 복구](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-rollback)
