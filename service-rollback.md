@@ -1,21 +1,33 @@
-# 부품·알림 배포가 실패하면 어디부터 볼까?
+# 개발 서버 배포 판정과 복구
 
-**빈 목록은 정상이다.** 개발 서버에서 부품이나 알림 목록을 요청했을 때 HTTP 200이고 `data.content`가 배열이면 목록 검사를 통과한다. 새 직원에게 아직 알림이 없어도 같은 기준을 쓴다. [목록 응답 검사](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/758b35a797d18ed4e65cb0dee7c869d55938715c/deploy/check-dev-api.sh#L97-L117)
+Gateway와 업무 서비스 6개는 각각 Blue와 Green 슬롯을 사용한다. 한 번에 한 서비스의 후보 슬롯을 띄우고, 직접 호출이 성공하면 Nginx가 새 요청을 후보 슬롯으로 보낸다. 공개 HTTPS 경로에서도 슬롯과 응답을 확인한 뒤 기존 연결 처리가 끝나면 이전 슬롯을 중지한다. Gateway는 Jenkins의 Swagger 실행까지 통과해야 배포가 확정된다. [슬롯 전환 코드](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/deploy/blue-green.py)
 
-## 새 이미지가 배포 버전으로 기록되는 시점
+## 배포가 멈췄을 때
 
-```mermaid
-flowchart TD
-    swap["대상 컨테이너 교체"] --> check{"기동·헬스·API 검사 통과?"}
-    check -->|예| accept["새 이미지 기록 · 빌드 성공"]
-    check -->|아니요| prior{"직전 이미지가 있나?"}
-    prior -->|예| restore["복구 후 헬스 재검사"]
-    prior -->|아니요| stop["새 컨테이너 중지"]
-    restore --> fail["이번 빌드는 실패"]
-    stop --> fail
+| Jenkins에서 마지막으로 확인한 단계 | 확인할 내용과 조치 |
+| --- | --- |
+| 후보 기동 전 메모리 검사 | 로그의 가용 메모리와 해당 서비스의 최소 요구량을 비교한다. 이 단계에서 멈추면 기존 슬롯이 계속 요청을 받는다. |
+| 후보의 헬스·API 검사 또는 전환 직후 공개 경로 검사 실패 | 콘솔에서 처음 실패한 요청을 찾는다. 로그에서 이전 슬롯 복구가 끝났는지 확인하고 공개 주소에서 같은 API를 다시 호출한다. |
+| Gateway 전환 후 Swagger 검사 중 Jenkins 중단 | `erp-dev-release`에서 `api-gateway`와 `RECHECK_GATEWAY`를 선택한다. Jenkins가 전환 기록을 읽고 검증을 이어가거나 이전 슬롯을 복구한다. |
+| 업무 서비스 전환 중단 또는 기존 연결 종료 대기 | SSM 문서 `ERP-DeployServiceDev`에서 해당 서비스와 `operation=pending`으로 재개한다. 확정 단계(`accepting`)면 새 슬롯의 검증과 정리를 마치고, 그 전 단계면 이전 슬롯을 복구한다. |
+
+어느 슬롯이 응답하는지는 공개 주소에서 확인할 수 있다. 아래 요청은 부품 OpenAPI 문서의 HTTP 상태와 Gateway·Item 슬롯 헤더를 보여 준다. 직원 권한까지 확인하려면 Swagger에서 로그인한 뒤 같은 릴리스의 부품 목록도 조회한다.
+
+```sh
+curl -fsS -D - -o /dev/null https://3.35.239.80/docs/item | grep -Ei '^(HTTP/|X-ERP-(Gateway|Item)-Slot:)'
 ```
 
-헬스체크가 통과하면 Gateway를 통해 OpenAPI 문서에 목록 GET 경로가 있는지 확인한다. 이어 서비스별 인증 헤더를 사용하고, 헤더 파일이 없으면 Auth에 로그인해 토큰을 받는다. 부품은 `/api/v1/items`, 알림은 `/api/v1/notifications`에 `size=1`로 요청한다. 여기까지 통과하면 새 이미지를 `deployed.env`에 기록한다. [검사 순서와 요청 경로](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/758b35a797d18ed4e65cb0dee7c869d55938715c/deploy/check-dev-api.sh#L41-L99)
+두 슬롯은 같은 서비스 DB를 사용한다. 슬롯을 되돌려도 이미 반영된 SQL과 업무 데이터는 남으므로, 스키마를 변경하는 릴리스는 이전 버전과의 호환성을 배포 전에 확인한다.
+
+## 2026-12-10 개발 서버 검증 기록
+
+| 대상 | 확인한 범위 |
+| --- | --- |
+| Gateway 및 서비스 간 통신 | 슬롯 전환 중 공개 경로 193회, Item 내부 조회 184회에서 실패 0건. Sales에서 Item 고정 주소로 직접 조회하는 경로도 확인했다. |
+| Auth · Item · Inventory · Procurement · Notification | Auth 로그인, 부품 목록, 창고 목록, 공급사 목록, 직원 알림함을 실제 호출했다. 부품과 알림은 HTTP 200이고 `data.content`가 배열이면 빈 목록도 정상이다. |
+| Sales | 당시 배포된 `main`(`2fc9d16`)은 헬스와 Swagger 문서가 응답했으나 명세의 `paths`가 비어 있었다. 판매 주문 목록은 해당 API가 포함된 버전을 배포한 뒤 검증한다. |
+
+[인프라 변경 PR #23](https://github.com/Hyundai-Autoever-4th-ERP/infra/pull/23) · [개발 배포 빌드 #24](https://54.116.58.65/job/erp-dev-release/24/) · [서비스별 API 검사 코드](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/deploy/check-dev-api.sh)
 
 ## Jenkins 로그에서 처음 볼 줄
 
@@ -25,9 +37,5 @@ flowchart TD
 | `auth: login returned 401` | Auth 로그인에 쓰는 검증 계정의 사번과 비밀번호 |
 | 목록 `GET`이 401 또는 403 | 해당 요청에 보낸 토큰의 유효성(401), 계정의 조회 권한(403) |
 | `expected a list at data.content` | 응답에서 `content`가 `data` 아래 배열인지 |
-
-**배포가 실패하면 Jenkins 콘솔에서 새 이미지가 처음 실패한 단계부터 본다.** 예를 들어 로그인 401 뒤에 `Rollback health UP`이 찍혔다면, 검증 계정의 로그인 실패 때문에 새 버전이 배포되지 않았고 직전 버전은 다시 기동된 것이다. 복구 단계는 헬스체크까지만 수행하므로 직원이 실제로 조회할 수 있는지는 같은 목록 요청으로 확인한다. [이미지 교체와 복구 처리](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/758b35a797d18ed4e65cb0dee7c869d55938715c/deploy/deploy-service.sh#L218-L233)
-
----
 
 [위키 홈](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki) · [알림 중복 접수](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/notification-retry)
