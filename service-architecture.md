@@ -2,7 +2,9 @@
 
 [통합 Swagger](https://cog-erp.duckdns.org/swagger-ui/index.html) · [API 기본 주소](https://cog-erp.duckdns.org) · [Jenkins](https://cog-jenkins.duckdns.org/)
 
-개발 EC2에서 Gateway와 여섯 서비스는 각각 Blue와 Green 슬롯을 가진다. 아래 화살표는 요청이 향하는 방향이다. 각 서비스는 자신의 활성 슬롯에서 요청을 처리하고, 공용 RDS 인스턴스 안의 자기 데이터베이스에 접근한다.
+지점 직원이 화면에서 부품 목록을 열면 브라우저는 부품을 조회해 달라는 요청(API 호출)을 보낸다. 아래 그림에서 화살표를 따라가면 요청을 처음 받는 웹 서버(Nginx), 주소를 보고 담당 서비스를 고르는 관문(Gateway), 실제 부품 정보를 읽는 서비스(Item)를 차례로 볼 수 있다.
+
+개발 EC2는 이 프로그램들이 실행되는 AWS 가상 서버다. Gateway와 여섯 업무 서비스에는 각각 두 버전을 번갈아 띄울 자리인 **Blue·Green 슬롯**이 있다. 현재 요청을 받는 자리가 **활성 슬롯**이다. 업무 데이터는 AWS가 관리하는 PostgreSQL 서버(RDS) 한 대에 두고, 서비스마다 자기 데이터베이스를 사용한다.
 
 ## 브라우저에서 업무 API를 호출할 때
 
@@ -25,7 +27,7 @@ flowchart TD
 
 직원이 로그인하면 요청은 Gateway와 내부 Nginx를 거쳐 Auth로 간다. 이후 부품 목록(`GET /api/v1/items`)을 열면 Gateway의 AccessToken 필터가 토큰을 검증하고, Item이 권한을 확인한 뒤 부품 DB에서 목록을 읽는다. 슬롯을 전환해도 브라우저의 API 주소는 같다.
 
-Auth의 Blue·Green 슬롯은 전용 내부망에서 `redis:6379` 한 대를 공유한다. 점선은 배포된 Redis 접속 경로다. Auth는 Refresh Token의 해시를 PostgreSQL의 `refresh_token` 테이블에 저장한다. [개발 서버 Redis 설정](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/compose.dev.yaml)
+Auth의 Blue·Green 슬롯은 전용 내부망에서 `redis:6379` 한 대를 공유한다. 점선은 배포된 Redis 접속 경로다. Auth는 로그인을 유지하면서 새 액세스 토큰을 받는 데 쓰는 Refresh Token의 해시를 PostgreSQL의 `refresh_token` 테이블에 저장한다. [개발 서버 Redis 설정](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/compose.dev.yaml)
 
 ## 서비스에서 다른 서비스를 호출할 때
 
@@ -54,7 +56,7 @@ flowchart LR
 
 ### 서비스 간 동기 HTTP 호출은 RestClient로
 
-새 연동은 **호출하는 서비스**에 구현한다. Sales는 요청서에 담긴 SKU를 모아 Item에 한 번의 GET 요청으로 조회한다.
+RestClient는 서버 코드에서 다른 서비스의 API를 호출하는 Spring 도구다. **동기 호출**이란 여기서 Sales가 Item의 응답을 받은 뒤에야 요청서 작성을 이어간다는 뜻이다. 새 연동은 **호출하는 서비스**에 구현한다. 예를 들어 Sales는 요청서에 담긴 품번(SKU)을 모아 Item에 한 번의 조회 요청(GET)으로 보낸다.
 
 1. `ItemClient.findBySkus(...)`처럼 업무 메서드를 인터페이스로 정의하고, HTTP 요청은 `HttpItemClient`에 모은다. [Sales 인터페이스](https://github.com/Hyundai-Autoever-4th-ERP/erp-sales/blob/f3c4d46/src/main/java/erp/sales/client/item/ItemClient.java) · [RestClient 의존성](https://github.com/Hyundai-Autoever-4th-ERP/erp-sales/blob/f3c4d46/build.gradle#L27)
 2. `RestClient.Builder`에 내부 고정 주소와 타임아웃을 설정한다. Sales의 `ITEM_SERVICE_URL` 기본값은 `http://erp-item:8082`이고, 연결은 3초, 응답은 5초까지 기다린다. [주소 설정](https://github.com/Hyundai-Autoever-4th-ERP/erp-sales/blob/f3c4d46/src/main/resources/application.yaml#L26) · [클라이언트 생성](https://github.com/Hyundai-Autoever-4th-ERP/erp-sales/blob/f3c4d46/src/main/java/erp/sales/client/item/HttpItemClient.java#L31-L45)

@@ -1,5 +1,7 @@
 # 같은 주문 승인 이벤트가 두 번 도착하면?
 
+주문이 승인되면 업무 서비스는 알림 서비스에 ‘이 주문이 승인됐다’는 메시지(이벤트)를 보낸다. 알림은 이미 저장됐는데 응답을 돌려받지 못했다면, 보낸 쪽은 같은 메시지를 다시 보낼 수 있다. 이때 직원 알림함에 같은 내용이 두 줄 생길까?
+
 **같은 이벤트를 같은 직원에게 다시 보내면 알림은 한 건만 남는다.** 중복을 판단하는 키는 `eventId`와 수신자 사번의 조합이다. 덕분에 같은 주문을 두 직원에게 알려야 할 때는 각자 한 건씩 받을 수 있다. [알림 저장·중복 판정 코드](https://github.com/Hyundai-Autoever-4th-ERP/erp-notification/blob/f52f459316f07b2d3bb26f20df674727d4981c1a/src/main/java/erp/notification/repository/NotificationRepository.java#L26-L48)
 
 ## 같은 이벤트 ID로 보냈을 때

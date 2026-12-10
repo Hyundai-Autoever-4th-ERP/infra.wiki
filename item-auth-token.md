@@ -1,6 +1,8 @@
 # Auth 로그인은 성공했는데 왜 부품 API는 요청을 거절할까?
 
-지점 직원이 로그인한 뒤 부품 상세를 열면 200이지만, 같은 토큰으로 단가를 바꾸려 하면 403이 돌아온다. 이때 다시 로그인해도 결과는 같다. 반면 목록 조회부터 401이라면 부품 서비스가 그 토큰을 유효한 액세스 토큰으로 받아들였는지부터 봐야 한다. [부품 API 권한 설정](https://github.com/Hyundai-Autoever-4th-ERP/erp-item/blob/main/src/main/java/erp/item/config/ItemSecurity.java)
+직원이 로그인하면 인증 서비스(Auth)가 유효기간이 있는 **액세스 토큰**을 발급한다. 이후 부품 서비스(Item)에 요청할 때 이 토큰을 함께 보낸다. 서버는 요청한 직원이 누구인지(인증), 그 직원이 이 작업을 할 수 있는지(권한)를 차례로 확인한다.
+
+예를 들어 지점 직원이 로그인한 뒤 부품 상세를 열면 200이지만, 같은 토큰으로 단가를 바꾸려 하면 403이 돌아온다. 이때 다시 로그인해도 결과는 같다. 반면 목록 조회부터 401이라면 부품 서비스가 그 토큰을 유효한 액세스 토큰으로 받아들였는지부터 봐야 한다. [부품 API 권한 설정](https://github.com/Hyundai-Autoever-4th-ERP/erp-item/blob/main/src/main/java/erp/item/config/ItemSecurity.java)
 
 ## 로컬 토큰으로 확인하기 어려웠던 것
 

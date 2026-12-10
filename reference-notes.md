@@ -1,5 +1,7 @@
 # 개발 EC2 운영 기록
 
+개발 API와 빌드 도구 Jenkins는 각각 별도의 EC2(AWS 가상 서버)에서 실행된다. 접속할 때 인증서가 궁금하면 첫 번째 글을, 코드를 바꾼 뒤 빌드에서 같은 파일을 또 받는 이유가 궁금하면 두 번째 글을 보면 된다.
+
 | 주제 | 글 |
 | --- | --- |
 | 개발 서버 · HTTPS | [개발 서버를 다시 켰는데 인증서 갱신은 왜 기다릴까?](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/certificate-renewal) |
