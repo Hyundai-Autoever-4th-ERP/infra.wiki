@@ -1,5 +1,9 @@
 # 개발 서버 운영과 부품·알림 개발 기록
 
+### [개발 서버 서비스 흐름도](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-architecture)
+
+브라우저에서 시작한 요청과 서비스 간 내부 호출이 각각 어떤 경로로 활성 슬롯과 DB에 도달하는지 볼 수 있다.
+
 ### [Auth 로그인은 성공했는데 왜 부품 API는 요청을 거절할까?](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/item-auth-token)
 
 Swagger에서 부품 조회가 401이면 액세스 토큰을, 조회는 되는데 수정이 403이면 직원의 역할을 확인한다. 로컬 테스트용 토큰에서 Auth 로그인으로 전환하면서 이 두 경우를 어떻게 검증했는지 정리했다.
