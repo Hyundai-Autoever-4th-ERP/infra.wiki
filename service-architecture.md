@@ -24,16 +24,27 @@ flowchart TD
 
 ## 서비스에서 다른 서비스를 호출할 때
 
+여섯 서비스 모두 내부 고정 주소가 있다. 업무 서비스에서 호출할 때는 발신 서비스가 연결된 네트워크에 따라 도달할 수 있는 주소가 달라진다. 아래 화살표는 현재 Compose에서 가능한 호출 경로를 나타낸다. 개별 업무 기능의 구현·배포 여부는 해당 서비스에서 확인한다.
+
 ```mermaid
 flowchart LR
-    si["Sales · Procurement · Inventory"] -->|부품 조회| itemHost["erp-item:8082"]
-    pi["Procurement · Inventory"] -->|내부 알림 발신| notifyHost["erp-notification:8086"]
-    itemHost --> router["공용 내부 Nginx"]
-    notifyHost --> router
-    router -->|부품 요청| item["Item 활성 슬롯"]
-    router -->|알림 요청| notify["Notification 활성 슬롯"]
+    common["Auth · Inventory · Procurement · Sales"] -->|공통망| router["공용 내부 Nginx 한 개"]
+    itemCallers["Sales · Procurement · Inventory"] -->|부품 조회망| router
+    notifyCallers["Procurement · Inventory"] -->|발신자별 알림망| router
+    router -->|공통망으로 들어온 요청| commonTargets["Auth · Inventory · Procurement · Sales 활성 슬롯"]
+    router -->|부품 조회망으로 들어온 요청| item["Item 활성 슬롯"]
+    router -->|알림망으로 들어온 요청| notify["Notification 활성 슬롯"]
 ```
 
-두 주소는 같은 내부 Nginx의 서로 다른 진입점이다. 예를 들어 Sales는 Item의 고정 주소로 부품을 조회하며 이 요청은 공개 Gateway를 거치지 않는다. 그림의 발신 서비스 목록은 네트워크에서 허용한 범위다. 내부 알림 발신 시에는 Notification이 발신 서비스와 토큰 주체, 발신 권한도 확인한다.
+| 호출 대상 | 내부 주소 | 이 주소에 연결되는 업무 서비스 |
+| --- | --- | --- |
+| Auth | `erp-auth:8081` | 공통망의 Inventory · Procurement · Sales |
+| Inventory | `erp-inventory:8083` | 공통망의 Auth · Procurement · Sales |
+| Procurement | `erp-procurement:8084` | 공통망의 Auth · Inventory · Sales |
+| Sales | `erp-sales:8085` | 공통망의 Auth · Inventory · Procurement |
+| Item | `erp-item:8082` | Sales · Procurement · Inventory |
+| Notification | `erp-notification:8086` | Procurement · Inventory |
+
+표에는 자기 자신과 외부 요청을 중계하는 Gateway를 제외했다. 예를 들어 Procurement에서 Inventory의 API를 연동하면 `http://erp-inventory:8083`을 기본 주소로 쓸 수 있다. 실제 호출에는 배포된 API 경로와 그 API가 요구하는 권한이 필요하다. 내부 알림 발신의 경우 Notification이 발신 서비스와 토큰 주체, 발신 권한도 확인한다.
 
 [Gateway 라우팅 설정](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/api-gateway/src/main/resources/application.yml) · [슬롯과 내부 네트워크 설정](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/compose.blue-green.yaml) · [배포 판정과 복구](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-rollback)
