@@ -1,5 +1,7 @@
 # 개발 서버 서비스 흐름도
 
+[통합 Swagger](https://cog-erp.duckdns.org/swagger-ui/index.html) · [API 기본 주소](https://cog-erp.duckdns.org) · [Jenkins](https://cog-jenkins.duckdns.org/)
+
 개발 EC2에서 Gateway와 여섯 서비스는 각각 Blue와 Green 슬롯을 가진다. 아래 화살표는 요청이 향하는 방향이다. 각 서비스는 자신의 활성 슬롯에서 요청을 처리하고, 공용 RDS 인스턴스 안의 자기 데이터베이스에 접근한다.
 
 ## 브라우저에서 업무 API를 호출할 때
@@ -23,7 +25,7 @@ flowchart TD
 
 직원이 로그인하면 요청은 Gateway와 내부 Nginx를 거쳐 Auth로 간다. 이후 부품 목록(`GET /api/v1/items`)을 열면 Gateway의 AccessToken 필터가 토큰을 검증하고, Item이 권한을 확인한 뒤 부품 DB에서 목록을 읽는다. 슬롯을 전환해도 브라우저의 API 주소는 같다.
 
-Auth의 Blue·Green 슬롯은 전용 내부망에서 `redis:6379` 한 대를 공유한다. 점선은 배포된 Redis 접속 경로다. Auth #17 기준 Refresh Token은 PostgreSQL의 `refresh_token` 테이블에 저장한다. [개발 서버 Redis 설정](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/compose.dev.yaml)
+Auth의 Blue·Green 슬롯은 전용 내부망에서 `redis:6379` 한 대를 공유한다. 점선은 배포된 Redis 접속 경로다. Auth는 Refresh Token의 해시를 PostgreSQL의 `refresh_token` 테이블에 저장한다. [개발 서버 Redis 설정](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/compose.dev.yaml)
 
 ## 서비스에서 다른 서비스를 호출할 때
 

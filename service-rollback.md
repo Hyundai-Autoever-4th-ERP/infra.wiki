@@ -20,7 +20,7 @@ Gateway와 업무 서비스 6개는 각각 Blue와 Green 슬롯을 사용한다.
 어느 슬롯이 응답하는지는 공개 주소에서 확인할 수 있다. 아래 요청은 부품 OpenAPI 문서의 HTTP 상태와 Gateway·Item 슬롯 헤더를 보여 준다. 직원 권한까지 확인하려면 Swagger에서 로그인한 뒤 같은 릴리스의 부품 목록도 조회한다.
 
 ```sh
-curl -fsS -D - -o /dev/null https://3.35.239.80/docs/item | grep -Ei '^(HTTP/|X-ERP-(Gateway|Item)-Slot:)'
+curl -fsS -D - -o /dev/null https://cog-erp.duckdns.org/docs/item | grep -Ei '^(HTTP/|X-ERP-(Gateway|Item)-Slot:)'
 ```
 
 두 슬롯은 같은 서비스 DB를 사용한다. 슬롯을 되돌려도 이미 반영된 SQL과 업무 데이터는 남으므로, 스키마를 변경하는 릴리스는 이전 버전과의 호환성을 배포 전에 확인한다.
@@ -33,7 +33,9 @@ curl -fsS -D - -o /dev/null https://3.35.239.80/docs/item | grep -Ei '^(HTTP/|X-
 | Auth · Item · Inventory · Procurement · Notification | Auth 로그인, 부품 목록, 창고 목록, 공급사 목록, 직원 알림함을 실제 호출했다. 부품과 알림은 HTTP 200이고 `data.content`가 배열이면 빈 목록도 정상이다. |
 | Sales | 당시 배포된 `main`(`2fc9d16`)은 헬스와 Swagger 문서가 응답했으나 명세의 `paths`가 비어 있었다. 판매 주문 목록은 해당 API가 포함된 버전을 배포한 뒤 검증한다. |
 
-[인프라 변경 PR #23](https://github.com/Hyundai-Autoever-4th-ERP/infra/pull/23) · [개발 배포 빌드 #24](https://54.116.58.65/job/erp-dev-release/24/) · [서비스별 API 검사 코드](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/deploy/check-dev-api.sh)
+[인프라 변경 PR #23](https://github.com/Hyundai-Autoever-4th-ERP/infra/pull/23) · [개발 배포 빌드 #24](https://cog-jenkins.duckdns.org/job/erp-dev-release/24/) · [서비스별 API 검사 코드](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/deploy/check-dev-api.sh)
+
+도메인 전환 후 Gateway와 Swagger 실행을 다시 검증했다. [개발 배포 빌드 #25](https://cog-jenkins.duckdns.org/job/erp-dev-release/25/)
 
 ## Jenkins 로그에서 처음 볼 줄
 

@@ -1,5 +1,7 @@
 # 개발 서버를 다시 켰는데 인증서 갱신은 왜 기다릴까?
 
+개발 API 도메인은 `cog-erp.duckdns.org`, Jenkins 도메인은 `cog-jenkins.duckdns.org`다. 각 EC2에서 인증서를 갱신한다. 개발 서버는 `erp-cert-renew.timer`, Jenkins는 `erp-jenkins-cert.timer`로 갱신 시각을 확인한다. [Nginx 도메인 설정](https://github.com/Hyundai-Autoever-4th-ERP/infra/tree/main/deploy/nginx)
+
 개발 EC2를 오래 꺼 두면 인증서 갱신을 확인할 시각도 지나간다. 그래서 서버를 켠 뒤 45초가 지나면 갱신 작업을 호출하고, 평소에는 자정과 정오에 다시 확인하도록 systemd 타이머를 설정했다.
 
 그런데 45초는 **Certbot을 호출하는 시점**이다. 기존 명령인 `renew --quiet`에는 Certbot 자체의 무작위 대기가 남아 있었다. 타이머가 제때 실행돼도 갱신 확인은 뒤로 밀릴 수 있었다. 서버를 켜고 곧바로 HTTPS로 연동을 확인하는 개발 환경에서는 이 차이가 중요했다.

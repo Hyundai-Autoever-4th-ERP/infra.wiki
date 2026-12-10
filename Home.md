@@ -1,5 +1,7 @@
 # 개발 서버 운영과 부품·알림 개발 기록
 
+[통합 Swagger](https://cog-erp.duckdns.org/swagger-ui/index.html) · [API 기본 주소](https://cog-erp.duckdns.org) · [Jenkins](https://cog-jenkins.duckdns.org/)
+
 ### [개발 서버 서비스 흐름도](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-architecture)
 
 브라우저에서 시작한 요청과 서비스 간 내부 호출이 각각 어떤 경로로 활성 슬롯과 DB에 도달하는지 볼 수 있다.
