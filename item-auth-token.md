@@ -19,4 +19,14 @@
 
 Item 테스트는 허용된 내부 서비스의 직접 호출과 신뢰할 수 없는 주소에서 들어오는 요청을 구분하는지 확인한다. API 통합 테스트는 만료된 토큰의 조회와 지점 직원의 쓰기 요청이 각각 401과 403으로 구분되는지 확인한다. [토큰 검증 테스트](https://github.com/Hyundai-Autoever-4th-ERP/erp-item/blob/main/src/test/java/erp/item/config/TrustedBearerClaimsTest.java) · [부품 API 통합 테스트](https://github.com/Hyundai-Autoever-4th-ERP/erp-item/blob/main/src/test/java/erp/item/integration/ItemApiIntegrationTest.java)
 
-**로그인에 성공해도 부품의 모든 기능이 열리는 것은 아니다.** 부품 API에서 401을 받으면 Swagger에 현재 로그인 응답의 액세스 토큰을 넣었는지 확인한다. 같은 토큰으로 조회에 성공하고 수정에서만 403을 받으면 그 계정에 부품 쓰기 권한이 있는지 확인한다.
+## 개발 서버에서 401이 다시 발생하면
+
+먼저 요청 시각과 경로, 응답의 `X-ERP-Gateway-Slot`과 `X-ERP-Item-Slot`을 기록한다. 내부 Nginx 접근 로그에서 Item으로 전달됐는지 확인한 뒤, 해당 Item 슬롯 로그의 `Item authentication rejected`를 찾는다.
+
+| Item 로그의 `reason` | 확인할 내용 |
+| --- | --- |
+| `untrusted_peer` | 접속 IP가 허용된 호출 경로와 일치하는지 본다. `lookupFailed=true`이면 허용 호스트 중 이름 조회에 실패한 항목이 있었다는 뜻이다. |
+| `claim_parse` 또는 `token_type` | Bearer에 넣은 값이 Auth가 발급한 액세스 토큰인지 확인한다. |
+| `missing_subject`, `missing_role`, `missing_expiration`, `expired` | 각각 사번·역할·만료 시각 누락 또는 유효기간 만료를 뜻한다. |
+
+12월 10일 오후 지점 계정의 조회가 네 번 실패했지만 당시에는 거절 사유가 로그에 없었다. 진단 로그 배포 후 같은 지점 계정과 본사 계정으로 목록과 일괄 조회가 모두 성공했다. 당시 401의 원인은 확정되지 않았다. [진단 로그 변경](https://github.com/Hyundai-Autoever-4th-ERP/erp-item/pull/25) · [개발 배포](https://cog-jenkins.duckdns.org/job/erp-item/job/main/18/)

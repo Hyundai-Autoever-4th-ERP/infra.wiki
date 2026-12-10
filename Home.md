@@ -13,7 +13,7 @@
 
 | 부품·알림 개발 | 배포·운영 |
 | --- | --- |
-| **[로그인은 됐는데 부품 API는 왜 거절할까?](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/item-auth-token)**<br>지점 계정으로 조회할 때의 401과 단가를 수정할 때의 403은 어디서 갈릴까? | **[새 슬롯으로 언제 전환하고, 언제 되돌릴까?](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-rollback)**<br>후보 슬롯의 응답부터 공개 HTTPS 경로까지 확인하는 순서와 배포 중단 시 복구 절차를 살펴본다. |
+| **[로그인은 됐는데 부품 API는 왜 거절할까?](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/item-auth-token)**<br>부품 조회에서 401이 발생하면 어느 슬롯의 로그를 볼까? 단가 수정에서 403이 발생하면 어떤 권한을 확인할까? | **[새 슬롯으로 언제 전환하고, 언제 되돌릴까?](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-rollback)**<br>후보 슬롯의 응답부터 공개 HTTPS 경로까지 확인하는 순서와 배포 중단 시 복구 절차를 살펴본다. |
 | **[사용을 중단한 부품은 어디에서 보일까?](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/item-deactivation)**<br>같은 품번을 목록과 상세에서 조회해 보고, 목록의 <code>active=true</code> 조건이 결과를 어떻게 바꾸는지 비교한다. | **[Jenkins는 왜 같은 Gradle 파일을 다시 받았을까?](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gradle-cache)**<br>빌드 컨테이너를 지운 뒤에도 다음 빌드에서 다운로드를 재사용하도록 캐시를 분리했다. |
 | **[같은 주문 승인 이벤트가 두 번 도착하면?](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/notification-retry)**<br>같은 직원에게 재전송한 알림과 다른 직원에게 보낸 알림을 이벤트 ID와 수신자 사번으로 구분한다. | **[서버를 켰는데 인증서 갱신은 왜 기다릴까?](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/certificate-renewal)**<br>갱신 타이머가 실행된 시각과 Certbot이 실제로 갱신을 확인한 시각이 달랐던 이유를 짚어본다. |
 

@@ -31,7 +31,7 @@ curl -fsS -D - -o /dev/null https://cog-erp.duckdns.org/docs/item | grep -Ei '^(
 | --- | --- |
 | Gateway 및 서비스 간 통신 | 슬롯 전환 중 공개 경로 193회, Item 내부 조회 184회에서 실패 0건. Sales에서 Item 고정 주소로 직접 조회하는 경로도 확인했다. |
 | Auth · Item · Inventory · Procurement · Notification | Auth 로그인, 부품 목록, 창고 목록, 공급사 목록, 직원 알림함을 실제 호출했다. 부품과 알림은 HTTP 200이고 `data.content`가 배열이면 빈 목록도 정상이다. |
-| Sales | 당시 배포된 `main`(`2fc9d16`)은 헬스와 Swagger 문서가 응답했으나 명세의 `paths`가 비어 있었다. 판매 주문 목록은 해당 API가 포함된 버전을 배포한 뒤 검증한다. |
+| Sales | 당시 배포된 `main`(`2fc9d16`)은 헬스와 Swagger 문서가 응답했으나 명세의 `paths`가 비어 있었다. 이후 주문 API가 배포됐고, 아래 표에 실제 주문 생성과 상세 조회 결과를 기록했다. |
 
 [인프라 변경 PR #23](https://github.com/Hyundai-Autoever-4th-ERP/infra/pull/23) · [개발 배포 빌드 #24](https://cog-jenkins.duckdns.org/job/erp-dev-release/24/) · [서비스별 API 검사 코드](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/deploy/check-dev-api.sh)
 
@@ -43,15 +43,19 @@ curl -fsS -D - -o /dev/null https://cog-erp.duckdns.org/docs/item | grep -Ei '^(
 | --- | --- |
 | 개발 RDS의 `sales_db` | 기존 주문 테이블에 `branch_code`가 없어 #8의 인덱스 생성이 실패했다. 테이블 구조를 복사한 PostgreSQL 17에서 변경 SQL과 주문·품목 저장을 검증한 뒤 개발 DB에 반영했다. 반영 전후 주문·품목은 각각 0건이었다. |
 | [Sales #8의 `cc73ecd`](https://github.com/Hyundai-Autoever-4th-ERP/erp-sales/pull/8) | 해당 커밋을 개발 DB에 연결해 별도로 기동했다. 헬스 체크는 `UP`, OpenAPI에는 주문 생성·목록·요약 경로가 표시됐다. 검증 인스턴스는 확인 후 종료했다. |
-| 공개 Gateway | 16:53 기준 [Sales 명세](https://cog-erp.duckdns.org/docs/sales)의 `paths`는 비어 있었다. #8 배포 후에는 통합 Swagger에서 조회 권한이 있는 직원으로 로그인해 `GET /api/v1/sales-orders?size=10`의 HTTP 200과 `data.content` 배열을 확인한다. |
+| 공개 Gateway · 16:53 KST | 당시 [Sales 명세](https://cog-erp.duckdns.org/docs/sales)의 `paths`는 비어 있었다. |
+| 개발 서버 · 22:53 KST | 지점 계정으로 품번 두 개를 담아 판매 요청서를 작성했다. 같은 초에 내부 Nginx에서 Sales → Item 일괄 조회 **200**, 요청서 생성 **201**, 생성한 요청서의 상세 조회 **200**을 확인했다. |
 
-## Jenkins 로그에서 처음 볼 줄
+## Jenkins 배포 실패 로그 읽기
 
-| 로그에 나온 문구 | 먼저 확인할 곳 |
+실패한 빌드의 **Console Output**에서 마지막 종료 코드 위로 올라가 처음 실패한 서비스와 요청을 찾는다. 아래 문구는 개발 서버의 [API 검사 스크립트](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/deploy/check-dev-api.sh)가 출력한다.
+
+| 로그 문구 또는 증상 | 확인할 내용 |
 | --- | --- |
-| `configure a documented smoke request` | 배포된 OpenAPI 문서에 해당 GET 경로가 있는지 |
-| `auth: login returned 401` | Auth 로그인에 쓰는 검증 계정의 사번과 비밀번호 |
-| 목록 `GET`이 401 또는 403 | 해당 요청에 보낸 토큰의 유효성(401), 계정의 조회 권한(403) |
-| `expected a list at data.content` | 응답에서 `content`가 `data` 아래 배열인지 |
+| `configure a documented smoke request before deployment` | 검사 스크립트의 경로와 HTTP 메서드를 배포된 OpenAPI 명세와 비교한다. Auth 로그인은 POST, 업무 목록 조회는 GET이다. |
+| `auth: login returned 401` | 로그인 단계에서 실패했다. 검증 계정의 사번·비밀번호와 계정 상태를 확인한다. |
+| 목록 GET이 401 또는 403 | 401이면 호출에 사용한 액세스 토큰과 거절한 서비스를 확인한다. Item까지 도달했다면 같은 시각의 [Item 인증 로그](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/item-auth-token)를 본다. 403이면 계정 역할에 해당 API 권한이 있는지 확인한다. |
+| `expected a list at data.content` | HTTP 200을 받았지만 목록 형식이 다르다. Item·Notification·Sales는 `data.content`가 배열이어야 한다. 빈 배열도 통과한다. Inventory의 창고 목록은 `data` 자체가 배열이다. |
+| `empty OpenAPI document; business API unverified` | Sales 명세에 API 경로가 없어 업무 호출을 건너뛰었다. 빌드가 성공해도 주문 API가 검증된 것은 아니므로 [Sales 명세](https://cog-erp.duckdns.org/docs/sales)와 배포 커밋을 확인한다. |
 
 [위키 홈](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki) · [알림 중복 접수](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/notification-retry)
