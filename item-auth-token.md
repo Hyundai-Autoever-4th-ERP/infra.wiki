@@ -23,7 +23,12 @@ Item 테스트는 허용된 내부 서비스의 직접 호출과 신뢰할 수 �
 
 ## 개발 서버에서 401이 다시 발생하면
 
-먼저 요청 시각과 경로, 응답의 `X-ERP-Gateway-Slot`과 `X-ERP-Item-Slot`을 기록한다. 내부 Nginx 접근 로그에서 Item으로 전달됐는지 확인한 뒤, 해당 Item 슬롯 로그의 `Item authentication rejected`를 찾는다.
+[통합 Swagger](https://cog-erp.duckdns.org/swagger-ui/index.html)에서 로그인부터 다시 확인할 수 있다.
+
+1. **사용자·인증 (User/Auth)** 에서 `POST /api/auth/login`을 실행하고 응답의 `data.accessToken`을 복사한다.
+2. **부품 (Item)** 의 **Authorize**에 토큰 값만 입력한 뒤 `GET /api/v1/items`를 실행한다. HTTP 200이면 조회에 성공했다. `data.content`가 빈 배열이어도 정상이다.
+
+401이 계속되면 요청 시각과 경로, 응답의 `X-ERP-Gateway-Slot`과 `X-ERP-Item-Slot`을 기록한다. 내부 Nginx 접근 로그에서 Item으로 전달됐는지 확인한 뒤, 해당 Item 슬롯 로그의 `Item authentication rejected`를 찾는다.
 
 | Item 로그의 `reason` | 확인할 내용 |
 | --- | --- |

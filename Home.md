@@ -2,20 +2,7 @@
 
 현대파츠 ERP는 본사와 지점이 부품 판매·구매·재고 업무를 처리하는 시스템이다. 지점 직원이 품번 두 개를 골라 판매 요청서를 작성한다고 해 보자. 직원에게는 한 번의 작업이지만, 서버에서는 판매 서비스(Sales)가 부품 서비스(Item)에 두 품번을 한꺼번에 조회한 뒤 요청서를 저장한다.
 
-[인프라 README](https://github.com/Hyundai-Autoever-4th-ERP/infra#readme) · [API를 직접 호출해 보는 화면 · Swagger](https://cog-erp.duckdns.org/swagger-ui/index.html) · [API 기본 주소](https://cog-erp.duckdns.org) · [빌드·배포 결과 · Jenkins](https://cog-jenkins.duckdns.org/)
-
-## 처음이라면 부품 목록 조회하기
-
-1. [통합 Swagger](https://cog-erp.duckdns.org/swagger-ui/index.html)를 열고 상단 서비스 목록에서 **사용자·인증 (User/Auth)**을 선택한다.
-2. `POST /api/auth/login`에서 **Try it out**을 누른다. 본인의 개발용 사번(`employeeNumber`)과 비밀번호(`password`)를 입력하고 **Execute**를 누른 뒤, 응답의 `data.accessToken` 값을 복사한다.
-3. 상단에서 **부품 (Item)**을 선택하고 **Authorize**를 누른다. 입력란에 토큰 값만 붙여 넣고 **Authorize → Close**를 누른다.
-4. `GET /api/v1/items`에서 **Try it out → Execute**를 누른다. **Server response**가 `200`이면 조회에 성공했다. `data.content`가 빈 배열(`[]`)이면 조회된 부품이 0개라는 뜻이다.
-
-## 서비스 구조와 연동
-
-- **[개발 서버 서비스 흐름도](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-architecture)** — 처음 읽는다면 이 그림부터 보자. 로그인 요청이 어느 서비스로 가는지, 판매 요청서에 넣을 부품 정보는 어디에서 가져오는지 따라갈 수 있다.
-- **[RestClient로 다른 서비스 호출하기](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-architecture#서비스-간-동기-http-호출은-restclient로)** — Sales의 부품 일괄 조회 코드를 예시로 내부 주소, 토큰 전달, 응답을 기다리는 시간과 오류 처리 방법을 확인한다.
-- **[배포가 실패했을 때 로그 읽기](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-rollback#jenkins-배포-실패-로그-읽기)** — Jenkins에 나온 오류 문구로 로그인, 권한, 응답 형식 중 어디부터 확인할지 찾는다.
+[서비스 흐름도](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-architecture) · [RestClient 연동 예시](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-architecture#서비스-간-동기-http-호출은-restclient로) · [인프라 README](https://github.com/Hyundai-Autoever-4th-ERP/infra#readme)
 
 ## 기술 회고와 운영 기록
 
