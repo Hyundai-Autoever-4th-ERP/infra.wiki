@@ -18,4 +18,4 @@
 - [블루·그린 배포와 복구](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-rollback)
 - [Jenkins의 Gradle 캐시](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gradle-cache)
 - [HTTPS 인증서 갱신](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/certificate-renewal)
-- [개발 EC2 운영 기록 모음](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/reference-notes)
+- [개발 서버 운영 문서 모음](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/reference-notes)
