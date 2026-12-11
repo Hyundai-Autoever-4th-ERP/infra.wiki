@@ -2,7 +2,12 @@
 
 현대파츠 ERP는 본사와 지점이 부품 판매·구매·재고 업무를 처리하는 시스템이다. 지점 직원이 품번 두 개를 골라 판매 요청서를 작성한다고 해 보자. 직원에게는 한 번의 작업이지만, 서버에서는 판매 서비스(Sales)가 부품 서비스(Item)에 두 품번을 한꺼번에 조회한 뒤 요청서를 저장한다.
 
-[서비스 흐름도](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-architecture) · [요청 처리와 배포 흐름 상세 해설](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/infrastructure-walkthrough) · [RestClient 연동 예시](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-architecture#서비스-간-동기-http-호출은-restclient로) · [인프라 README](https://github.com/Hyundai-Autoever-4th-ERP/infra#readme)
+## 개발 서버 둘러보기
+
+| 서비스 구조와 연동 | 인프라와 배포 |
+| --- | --- |
+| **[서비스 흐름도](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-architecture)**<br>개발 서버 안에서 여섯 업무 서비스와 데이터베이스가 어떻게 연결되는지 한눈에 본다. | **[요청 처리와 배포 흐름 상세 해설](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/infrastructure-walkthrough)**<br>부품 조회 요청 한 건과 새 버전 배포 한 건을 그림과 실제 설정 파일로 따라간다. |
+| **[RestClient 연동 예시](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-architecture#서비스-간-동기-http-호출은-restclient로)**<br>판매 서비스가 부품 서비스에 품번 두 개를 한 번에 조회하는 코드를 살펴본다. | **[인프라 README](https://github.com/Hyundai-Autoever-4th-ERP/infra#readme)**<br>개발 서버 구성과 API 문서, Jenkins 접속 주소를 확인한다. |
 
 ## 기술 회고와 운영 기록
 
