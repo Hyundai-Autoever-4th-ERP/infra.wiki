@@ -5,6 +5,7 @@
 **서비스 구조와 연동**
 
 - [개발 서버 서비스 흐름도](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-architecture)
+- [요청 처리와 배포 흐름 상세 해설](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/infrastructure-walkthrough)
 - [RestClient 적용 가이드](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-architecture#서비스-간-동기-http-호출은-restclient로)
 
 **부품·알림 개발**

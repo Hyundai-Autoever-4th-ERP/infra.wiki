@@ -2,7 +2,7 @@
 
 현대파츠 ERP는 본사와 지점이 부품 판매·구매·재고 업무를 처리하는 시스템이다. 지점 직원이 품번 두 개를 골라 판매 요청서를 작성한다고 해 보자. 직원에게는 한 번의 작업이지만, 서버에서는 판매 서비스(Sales)가 부품 서비스(Item)에 두 품번을 한꺼번에 조회한 뒤 요청서를 저장한다.
 
-[서비스 흐름도](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-architecture) · [RestClient 연동 예시](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-architecture#서비스-간-동기-http-호출은-restclient로) · [인프라 README](https://github.com/Hyundai-Autoever-4th-ERP/infra#readme)
+[서비스 흐름도](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-architecture) · [요청 처리와 배포 흐름 상세 해설](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/infrastructure-walkthrough) · [RestClient 연동 예시](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-architecture#서비스-간-동기-http-호출은-restclient로) · [인프라 README](https://github.com/Hyundai-Autoever-4th-ERP/infra#readme)
 
 ## 기술 회고와 운영 기록
 
