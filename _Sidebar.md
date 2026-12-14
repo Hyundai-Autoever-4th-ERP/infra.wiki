@@ -16,6 +16,7 @@
 
 **배포·운영**
 
+- [Jenkins 배포 중단 시 복구·재시도](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/jenkins-deployment-recovery)
 - [블루·그린 배포와 복구](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-rollback)
 - [Jenkins의 Gradle 캐시](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gradle-cache)
 - [HTTPS 인증서 갱신](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/certificate-renewal)

@@ -1,5 +1,7 @@
 # 개발 서버 배포 판정과 복구
 
+배포가 중단됐다면 [Jenkins 배포 중단 시 복구·재시도](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/jenkins-deployment-recovery)에서 마지막 콘솔 메시지에 맞는 조치를 확인한다.
+
 팀원이 쓰는 API 주소는 배포 중에도 같다. 예를 들어 부품 서비스의 Blue가 요청을 받는 동안 Green에 새 버전을 띄워 시험한다. 이때 Blue가 **활성 슬롯**, Green이 **후보 슬롯**이다. 다음 배포에서는 두 색의 역할이 바뀔 수 있다.
 
 Gateway와 여섯 업무 서비스는 각각 이 방식으로 배포한다. 한 번에 한 서비스의 후보를 띄우고, 직접 호출이 성공하면 요청을 전달하는 Nginx가 새 요청을 후보 슬롯으로 보낸다. 공개 HTTPS 경로에서도 슬롯과 응답을 확인한 뒤 기존 연결 처리가 끝나면 이전 슬롯을 중지한다. Gateway는 Jenkins의 Swagger 실행까지 통과해야 배포가 확정된다. [슬롯 전환 코드](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/deploy/blue-green.py)
