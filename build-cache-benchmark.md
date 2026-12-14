@@ -31,7 +31,7 @@ Gradle 배포본과 라이브러리는 이미 각 서비스의 브랜치별 볼�
 
 A와 B는 추가로 한 번 더 돌렸다. A의 최초 68초 실행은 정기 SQL 작업 시간과 겹쳐 표에서 뺐고, B의 첫 캐시 적중은 52초였다. 표에서는 두 서비스가 같은 초에 시작한 마지막 A와 B를 나란히 비교했다. A는 반복해도 작업 결과를 저장하지 않는다.
 
-**기본으로 적용한 설정은 B다.** 같은 소스로 다시 빌드할 때 11초 빨라졌고 20.3 CPU초를 덜 썼다. 테스트가 실행되는 동안에는 여전히 두 코어가 바빴다. C는 B보다 9초 더 걸렸지만 CPU 사용률이 85.4%로 내려갔다. Jenkins에서 다른 작업이 밀릴 때 검토할 만하다. D에서는 사용률이 한층 낮아졌는데도 누적 CPU 시간은 오히려 늘었다.
+**[현재 적용한 설정은 C다.](https://github.com/Hyundai-Autoever-4th-ERP/infra/pull/51)** 캐시만 켠 B가 49초로 가장 빨랐지만, 두 빌드가 겹치는 동안 CPU 사용률은 99.5%였다. C에서는 9초가 더 걸리는 대신 CPU 사용률이 85.4%로 내려갔다. 두 빌드를 함께 돌릴 때 Jenkins와 테스트용 DB가 쓸 여유를 남기려고 Gradle 컨테이너마다 0.85코어 상한을 뒀다. D에서는 사용률은 더 낮았지만 시간과 누적 CPU초가 모두 늘었다.
 
 같은 Jenkins 에이전트(2 vCPU, 메모리 약 3.7GiB)에서 [Auth b66c611](https://github.com/Hyundai-Autoever-4th-ERP/erp-auth/commit/b66c6115f12561bf447c406b275cf6b6197ef4ae)과 [재고 2e2a29c](https://github.com/Hyundai-Autoever-4th-ERP/erp-inventory/commit/2e2a29cd1f43cf0b6ee28de309ab730c526628ff)를 고정했다. CPU 상한은 Gradle을 실행하는 컨테이너 하나당 값이다. Jenkins와 DB도 CPU를 사용하므로 서버 전체 사용률은 두 컨테이너의 상한 합계보다 높을 수 있다.
 
