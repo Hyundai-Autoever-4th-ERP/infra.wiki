@@ -9,6 +9,12 @@
 | **[서비스 흐름도](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-architecture)**<br>개발 서버 안에서 여섯 업무 서비스와 데이터베이스가 어떻게 연결되는지 한눈에 본다. | **[요청 처리와 배포 흐름 상세 해설](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/infrastructure-walkthrough)**<br>부품 조회 요청 한 건과 새 버전 배포 한 건을 그림과 실제 설정 파일로 따라간다. |
 | **[RestClient 연동 예시](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-architecture#서비스-간-동기-http-호출은-restclient로)**<br>판매 서비스가 부품 서비스에 품번 두 개를 한 번에 조회하는 코드를 살펴본다. | **[인프라 README](https://github.com/Hyundai-Autoever-4th-ERP/infra#readme)**<br>개발 서버 구성과 API 문서, Jenkins 접속 주소를 확인한다. |
 
+## 빌드와 배포에서 겪은 세 가지 문제
+
+- [빌드가 0건인데 Jenkins는 왜 오프라인이 됐을까?](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/jenkins-disk) — 지우려던 2.68GB 이미지의 용도와 디스크를 채운 빌드 캐시
+- [재고 서버를 두 번 켜 봤는데도 배포 때 놓친 것](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/inventory-db-upgrade) — 같은 버전 재기동과 이전 버전에서 넘어가는 검사의 차이
+- [컴파일을 건너뛰어도 CPU는 왜 99%일까?](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/build-cache-benchmark) — Auth와 재고를 동시에 빌드해 비교한 네 가지 설정
+
 ## 기술 회고와 운영 기록
 
 | 부품·알림 개발 | 배포·운영 |

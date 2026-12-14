@@ -14,6 +14,12 @@
 - [사용 중단 부품 조회](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/item-deactivation)
 - [알림 재전송과 중복 판정](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/notification-retry)
 
+**빌드와 배포 회고**
+
+- [Jenkins 디스크 부족](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/jenkins-disk)
+- [재고 DB 업그레이드 검사](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/inventory-db-upgrade)
+- [동시 빌드와 CPU 제한 실험](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/build-cache-benchmark)
+
 **배포·운영**
 
 - [Jenkins 배포 중단 시 복구·재시도](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/jenkins-deployment-recovery)

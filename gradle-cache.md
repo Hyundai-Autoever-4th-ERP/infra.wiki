@@ -16,4 +16,4 @@
 docker volume inspect gradle-erp-item-develop
 ```
 
-볼륨이 있다는 것만으로 다운로드 재사용을 확인할 수는 없다. 두 빌드의 다운로드 로그를 비교한다. 전체 빌드 시간 단축 폭은 측정하지 않았다.
+볼륨이 있다는 것만으로 다운로드 재사용을 확인할 수는 없다. 두 빌드의 다운로드 로그를 비교한다. 여기에서 다룬 것은 다운로드 캐시다. 이후 컴파일 결과까지 재사용하는 Gradle Build Cache를 적용한 실험은 [Auth·재고 동시 빌드 비교](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/build-cache-benchmark)에 정리했다.
