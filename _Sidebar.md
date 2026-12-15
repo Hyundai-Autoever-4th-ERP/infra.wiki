@@ -20,6 +20,7 @@
 - [RestClient 호출 예제](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-architecture#서비스-간-동기-http-호출은-restclient로)
 - [사용 중단 부품 조회](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/item-deactivation)
 - [알림 재전송과 중복 판정](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/notification-retry)
+- [부품 검색과 알림 조회 실험](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/item-notification-benchmark)
 
 **빌드와 배포**
 

@@ -31,6 +31,10 @@
 - [같은 Redis를 쓰는 Auth와 Gateway의 권한을 왜 나눴을까?](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gateway-redis-acl)
 - [계정 정지 후 599초 대기와 요청마다 Redis 한 번 조회, 무엇을 선택했을까?](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gateway-blocklist-benchmark)
 
+**부품과 알림**
+
+- [10만 건에서 부품 검색과 알림 조회는 얼마나 빨라졌을까?](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/item-notification-benchmark)
+
 **빌드와 배포**
 
 - [빌드할 때마다 같은 라이브러리를 다시 받던 이유](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gradle-cache)
