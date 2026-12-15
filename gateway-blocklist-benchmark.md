@@ -1,10 +1,49 @@
 # 계정 정지 후 599초를 기다릴까, 요청마다 Redis를 한 번 볼까?
 
-계정을 정지한 뒤에도 이미 발급한 액세스 토큰으로 부품과 내 정보를 얼마나 더 볼 수 있을까? 같은 계정으로 로그인한 직후 정지하고, 기존 토큰으로 두 API를 1초마다 호출했다.
+**관리자가 계정 정지를 완료하면, 로그인해 둔 직원의 다음 요청부터 막기로 했다.** 그래서 Gateway가 보호 API 요청마다 Redis에서 사번별 차단 키를 확인하는 V2를 선택했다. 액세스 토큰 유효 시간은 10분으로 유지했다.
 
-**V1은 정지 후 598초까지 두 API 모두 200이었다. V2는 정지 직후 첫 요청부터 두 API 모두 403이었다.** 개발 서버에는 V2를 적용하고 액세스 토큰 유효 시간은 10분으로 유지했다.
+## V2를 선택한 이유
 
-## 기존 토큰은 언제 막혔나
+- **V1은 만료까지 기다려야 했다.** 로컬에서 로그인 직후 계정을 정지하고 615초간 두 슬롯에서 부품과 내 정보를 조회했다. 10분짜리 액세스 토큰을 쓰는 V1에서는 2,396건이 성공했고, 599초에 처음 401이 나왔다. V2는 첫 요청부터 403이었고 성공한 요청이 없었다.
+- **요청마다 한 번 더 조회하는 비용을 측정했다.** 로컬에서 초당 600건을 60초간 보냈을 때 V1과 V2 최종본 모두 36,000건을 처리했다. V2에서 Redis 명령은 초당 약 604건, Redis CPU 사용률은 한 코어 기준 1.87%였다. 지연 시간은 측정 구간에 따라 편차가 컸다. 선택 기준은 정지 직후 차단 여부와 이 부하에서의 처리량이었다.
+- **V3는 보류했다.** 차단 계정이 없을 때 조회를 생략하려면 첫 정지가 발생한 순간을 Blue와 Green이 모두 알아야 한다. 재시작한 슬롯도 차단 목록이 비어 있는지 다시 확인해야 한다. 측정한 부하에서는 이 동기화 작업을 추가할 만큼 Redis 비용이 크지 않았다. V3는 구현하거나 측정하지 않았다.
+
+**액세스 토큰은 왜 10분으로 유지했나?** V2에서는 60분으로 설정해도 정지 직후 차단됐다. 차이는 비밀번호를 초기화할 때 생긴다. [Auth의 비밀번호 초기화 처리](https://github.com/Hyundai-Autoever-4th-ERP/erp-auth/blob/81fbe7609016c4bba418d138694943bacbd07376/src/main/java/erp/auth/user/service/UserService.java#L118-L126)는 리프레시 토큰을 폐기하지만 계정 정지용 차단 키는 만들지 않는다. 기존 액세스 토큰이 남은 시간 동안 유효하므로 정상 사용자의 재발급이 늘어도 60분보다 10분을 택했다.
+
+## 개발 서버에서 정지부터 해제까지
+
+2026년 12월 15일 [Jenkins 배포 #40](https://cog-jenkins.duckdns.org/job/erp-dev-release/40/)에서 [인프라 #57 반영 커밋](https://github.com/Hyundai-Autoever-4th-ERP/infra/commit/1cf4bb6c97f68380c6c4fc4d455667a636d8c8a6)으로 Gateway를 Blue에서 Green으로 전환했다. Jenkins 검증 계정은 그대로 두고 임시 관리자와 본사 직원으로 테스트했다. 관리자가 `PATCH /api/users/{id}/status`로 정지와 해제를 처리하는 동안, 직원은 **처음 로그인할 때 받은 액세스 토큰 하나**로 아래 여섯 경로를 조회했다.
+
+| 순서 | 같은 직원 토큰으로 조회한 결과 |
+| --- | --- |
+| 1. Blue에서 정지 전 | 여섯 경로 모두 200 |
+| 2. 관리자가 `SUSPENDED`로 변경 | 여섯 경로 모두 403 `ACCOUNT_SUSPENDED` |
+| 3. Green으로 전환한 직후와 배포 확정 후 | 각 시점에 여섯 경로 모두 403 |
+| 4. Green이 요청을 받는 동안 비활성 Blue를 다시 띄워 내부 포트로 조회 | 여섯 경로 모두 403 |
+| 5. 관리자가 `ACTIVE`로 변경한 뒤 Green에서 조회 | 여섯 경로 모두 200 |
+
+Green 전환 직후 거래처 조회 결과는 계정에 따라 달랐다. Jenkins가 Swagger에서 정상 계정으로 조회했을 때는 200, 정지한 직원의 토큰으로 조회했을 때는 403이었다. [이전에 정지 후에도 조회됐던 내 정보](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gateway-suspended-account)도 이번에는 두 슬롯 모두 차단했다.
+
+| 조회 대상 | GET 요청 |
+| --- | --- |
+| 부품 | `/api/v1/items?size=1` |
+| 재고 | `/api/inventory/stocks?size=1` |
+| 구매 거래처 | `/api/v1/vendors?size=1` |
+| 판매 주문 | `/api/v1/sales-orders?size=10` |
+| 알림 | `/api/v1/notifications?size=1` |
+| 내 정보 | `/api/users/me` |
+
+판매 주문은 `size=1`로 요청하면 정지 전에도 400이 나와 `size=10`으로 맞췄다. 먼저 여섯 경로 모두 200이 나오는지 확인한 뒤 계정을 정지했다.
+
+정지할 때 [Auth](https://github.com/Hyundai-Autoever-4th-ERP/erp-auth/blob/81fbe7609016c4bba418d138694943bacbd07376/src/main/java/erp/auth/user/service/UserService.java#L179-L190)가 `blocked:{사번}` 키를 만들었고 남은 유효 시간은 600초였다. 두 슬롯의 [Gateway 필터](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/1cf4bb6c97f68380c6c4fc4d455667a636d8c8a6/api-gateway/src/main/java/erp/gateway/AccessTokenGatewayFilterFactory.java#L53-L75)가 같은 Redis에서 이 키를 확인한다.
+
+정지를 해제하자 키가 사라졌고 **만료 전 액세스 토큰은 다시 쓸 수 있었다.** 반면 정지할 때 폐기한 리프레시 토큰으로 재발급을 요청하면 정지 중에도, 해제 후에도 `401 INVALID_TOKEN`이 돌아왔다.
+
+검증을 마치고 비활성 Blue를 다시 중지했다. 임시 계정과 관련 Redis 키가 남지 않은 것을 확인했고, Green에서 여섯 서비스의 헬스 체크가 모두 `200 UP`이었다.
+
+[개발 서버 검증 #46](https://github.com/Hyundai-Autoever-4th-ERP/infra/issues/46) · [V1·V2 비교 #47](https://github.com/Hyundai-Autoever-4th-ERP/infra/issues/47) · [Gateway 구현 #52](https://github.com/Hyundai-Autoever-4th-ERP/infra/issues/52)
+
+## 로컬에서 측정한 차단 시간과 재발급 횟수
 
 | 구성 | 정지 직후부터 첫 거절까지 | 정상 계정 10명의 재발급 성공 횟수 |
 | --- | --- | ---: |
@@ -14,9 +53,9 @@
 
 Blue와 Green 각각에서 `GET /api/users/me`와 `GET /api/v1/items?size=1`을 순서대로 호출했다. 시간은 정지 성공 응답을 받은 시점부터 쟀다. 599초는 만료까지 거의 10분 남은 토큰의 관측값이다. V2의 첫 응답 시간에는 순차 호출 시간도 포함된다. 10분 최종본은 정지 후 597초까지 403, 토큰이 만료된 598초부터 401을 반환했다. 정지 후 615초간 네 경로를 합쳐 2,464회 호출하는 동안 성공 응답은 없었다. 세 구성 모두 정지 직전의 리프레시 토큰으로 재발급하면 401이었다.
 
-정상 계정은 615초 동안 내 정보를 조회하다가 401을 받으면 재발급했다. 60분 설정도 더 오래 사용하면 재발급이 필요하다. 10분을 유지한 이유는 비밀번호 초기화 시 기존 액세스 토큰이 만료되기까지의 시간을 짧게 두기 위해서다. 계정 정지를 해제하면 만료 전의 액세스 토큰은 다시 사용할 수 있다. 정지 시 폐기한 리프레시 토큰은 복구되지 않는다.
+정상 계정은 615초 동안 내 정보를 조회하다가 401을 받으면 재발급했다. 60분 설정도 더 오래 사용하면 재발급이 필요하다.
 
-## Redis 조회 비용은 얼마나 들었나
+## 로컬 부하 테스트 조건과 결과
 
 로컬 Docker에 실제 Gateway, Auth, Item과 PostgreSQL 17, Redis 7.4를 띄웠다. 애플리케이션별로 1코어와 메모리 768MiB, Redis에는 0.5코어를 할당했다. 정상 계정 16명으로 Blue에 부품 조회 80%, 내 정보 조회 20%를 보냈다. 정지 확인과 재발급 관측은 별도로 진행했다.
 
@@ -42,15 +81,15 @@ Blue와 Green 각각에서 `GET /api/users/me`와 `GET /api/v1/items?size=1`을 
 
 CPU 100%는 1코어 기준이다. Redis 명령 수는 관측용 요청과 상태 확인도 포함한다. 요청을 보낸 515,743건은 모두 200이었다. 동시 요청 상한에 걸린 39건은 별도로 집계했다.
 
-**600 RPS에서 V2는 초당 약 600번 Redis를 조회했다.** 60초 추가 측정에서 최종본은 36,000건을 모두 처리했고 Redis CPU는 1.87%, Gateway CPU는 19.19%였다. 이 부하에서는 매번 조회하는 비용을 감수하고 정지 직후부터 차단하기로 했다. 차단 사용자가 없을 때 조회를 건너뛰는 V3는 이번에 측정하지 않았다.
+**600 RPS에서 V2는 초당 약 600번 Redis를 조회했다.** 60초 추가 측정에서 최종본은 36,000건을 모두 처리했고 Redis CPU는 1.87%, Gateway CPU는 19.19%였다.
 
 최종본의 600 RPS 구간 p99는 첫 회 61.28ms, 두 번째 3.63ms로 차이가 컸다. 60초 측정에서는 2.76ms였다. 짧은 구간의 변동이 커서 토큰 만료 시간을 바꾸면 조회가 더 빨라진다고 판단할 근거는 없다. 동시 24건에서는 V2 두 버전 모두 Gateway가 한 코어의 96% 이상을 사용했다. 실제 서버의 처리 한도를 추정하려면 같은 환경에서 더 길게 반복 측정해야 한다.
 
-## 배포 후 확인한 것
+## 첫 배포 때 차단 키만 넣어 본 이유
 
 [Auth #28](https://github.com/Hyundai-Autoever-4th-ERP/erp-auth/pull/28)에서 정지·해제 시 차단 키를 관리하도록 바꾸고 [#29](https://github.com/Hyundai-Autoever-4th-ERP/erp-auth/pull/29)로 배포했다. 이어서 [인프라 #53](https://github.com/Hyundai-Autoever-4th-ERP/infra/pull/53)의 전용 계정과 네트워크를 적용하고 [#54](https://github.com/Hyundai-Autoever-4th-ERP/infra/pull/54)의 Gateway를 배포했다. [Auth 빌드 #18](https://cog-jenkins.duckdns.org/job/erp-auth/job/main/18/)과 [Gateway 배포 #39](https://cog-jenkins.duckdns.org/job/erp-dev-release/39/) 모두 성공했다.
 
-개발 서버에서는 테스트 계정으로 발급한 600초짜리 토큰 한 개로 확인했다. 사용자 DB 상태는 변경하지 않았다. 해당 계정에만 만료 시간 15초짜리 차단 키를 생성하고 확인 직후 지웠다.
+첫 배포 당시에는 테스트 계정의 상태를 바꾸지 않고 Gateway가 차단 키를 읽는지부터 확인했다. 테스트 계정으로 발급한 600초짜리 토큰을 사용했고 해당 사번에만 15초짜리 차단 키를 넣었다가 확인 직후 지웠다. 이후 배포 #40에서 임시 계정으로 정지와 해제까지 검증했다.
 
 | 개발 서버에서 확인한 요청 | 차단 전 | 키가 있을 때 | 키 삭제 후 |
 | --- | --- | --- | --- |
@@ -59,6 +98,10 @@ CPU 100%는 1코어 기준이다. Redis 명령 수는 관측용 요청과 상태
 
 테스트 계정은 비밀번호 변경이 필요했다. 내 정보는 HTTP 상태만 보면 세 번 다 403이라서 응답 본문의 오류 코드까지 구분했다.
 
-계정 정지·해제 API 호출과 Redis 장애 실험은 격리한 로컬 환경에서 진행했다. 같은 계정의 정지와 해제를 동시에 요청한 10회 모두 처리 후 DB 상태와 Redis 키가 일치했다. Green 재시작 후에도 정지 계정은 403이었다. Redis를 중단하자 두 슬롯 모두 정상·정지 계정의 보호 API 요청에 503을 반환했다. Redis 복구 후 정상 계정은 200, 정지 계정은 403으로 돌아왔다. 장애 시에는 [Gateway 헬스체크와 실제 요청을 함께 확인](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gateway-redis-health)한다.
+## 로컬에서만 확인한 장애 상황
 
-[비교 이슈 #47](https://github.com/Hyundai-Autoever-4th-ERP/infra/issues/47) · [V1 Auth #25](https://github.com/Hyundai-Autoever-4th-ERP/erp-auth/pull/25) · [60분 비교용 Auth #22](https://github.com/Hyundai-Autoever-4th-ERP/erp-auth/pull/22) · [보호 경로 분리 #56](https://github.com/Hyundai-Autoever-4th-ERP/infra/pull/56)
+정지·해제 동시 요청과 Redis 중단 실험은 격리한 로컬 환경에서 진행했다. 같은 계정의 정지와 해제를 동시에 요청한 10회 모두 처리 후 DB 상태와 Redis 키가 일치했다. Green 재시작 후에도 정지 계정은 403이었다. Redis를 중단하자 두 슬롯 모두 정상·정지 계정의 보호 API 요청에 503을 반환했다. Redis 복구 후 정상 계정은 200, 정지 계정은 403으로 돌아왔다.
+
+[#57](https://github.com/Hyundai-Autoever-4th-ERP/infra/pull/57) 자동 테스트에서도 Redis 연결 실패와 조회 시간 초과 시 정상 계정과 정지 계정 모두 `503 AUTH_UNAVAILABLE`을 받았고, 업무 서비스로 전달된 요청은 0건이었다. 장애 시에는 [Gateway 헬스체크와 실제 요청을 함께 확인](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gateway-redis-health)한다.
+
+[V1 Auth #25](https://github.com/Hyundai-Autoever-4th-ERP/erp-auth/pull/25) · [60분 비교용 Auth #22](https://github.com/Hyundai-Autoever-4th-ERP/erp-auth/pull/22) · [보호 경로 분리 #56](https://github.com/Hyundai-Autoever-4th-ERP/infra/pull/56)
