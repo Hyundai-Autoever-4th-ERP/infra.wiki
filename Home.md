@@ -9,6 +9,12 @@
 | **[서비스 흐름도](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-architecture)**<br>개발 서버 안에서 여섯 업무 서비스와 데이터베이스가 어떻게 연결되는지 한눈에 본다. | **[요청 처리와 배포 흐름 상세 해설](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/infrastructure-walkthrough)**<br>부품 조회 요청 한 건과 새 버전 배포 한 건을 그림과 실제 설정 파일로 따라간다. |
 | **[RestClient 연동 예시](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-architecture#서비스-간-동기-http-호출은-restclient로)**<br>판매 서비스가 부품 서비스에 품번 두 개를 한 번에 조회하는 코드를 살펴본다. | **[인프라 README](https://github.com/Hyundai-Autoever-4th-ERP/infra#readme)**<br>개발 서버 구성과 API 문서, Jenkins 접속 주소를 확인한다. |
 
+## Gateway에서 계정 정지를 확인하며
+
+- [계정을 정지했는데 왜 내 정보는 계속 조회될까?](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gateway-suspended-account) — 같은 토큰으로 부품 조회는 403, 내 정보 조회는 200이 나온 이유
+- [Gateway가 UP인데 부품 조회는 왜 503일까?](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gateway-redis-health) — Redis를 멈추고 두 슬롯에서 비교한 세 가지 요청
+- [같은 Redis를 사용하면서 권한은 어떻게 분리할까?](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gateway-redis-acl) — Gateway가 차단 키의 존재 여부만 확인하도록 설정한 과정
+
 ## 빌드와 배포에서 겪은 세 가지 문제
 
 - [빌드가 0건인데 Jenkins는 왜 오프라인이 됐을까?](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/jenkins-disk) — 지우려던 2.68GB 이미지의 용도와 디스크를 채운 빌드 캐시
