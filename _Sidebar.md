@@ -19,6 +19,7 @@
 - [계정 정지 후 내 정보 조회](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gateway-suspended-account)
 - [헬스체크 UP과 업무 요청 503](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gateway-redis-health)
 - [Gateway 전용 Redis 권한](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gateway-redis-acl)
+- [V1·V2 부하와 차단 시간 비교](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gateway-blocklist-benchmark)
 
 **빌드와 배포 회고**
 

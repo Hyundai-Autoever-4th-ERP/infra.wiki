@@ -21,16 +21,14 @@ Gateway Blue와 Green의 결과가 같았다. 정지 직후 DB에는 `SUSPENDED`
 
 `/api/users/me`는 로그인과 같은 라우트에 묶여 이 필터를 건너뛰었다. [Auth의 인증 필터](https://github.com/Hyundai-Autoever-4th-ERP/erp-auth/blob/879bfd21ad869dd006ce35cdf1a2cff4f9b6d195/src/main/java/erp/auth/global/security/JwtAuthenticationFilter.java#L42-L50)는 **토큰을 발급할 당시**의 상태를 읽는다. 로그인할 때 이 직원은 `ACTIVE`였다. 인증을 통과한 뒤 [내 정보 조회 코드](https://github.com/Hyundai-Autoever-4th-ERP/erp-auth/blob/879bfd21ad869dd006ce35cdf1a2cff4f9b6d195/src/main/java/erp/auth/user/service/UserService.java#L196-L203)가 DB에서 **현재** 상태를 읽었다. 그래서 요청은 성공했는데 응답에는 정지된 직원이 보였다.
 
-## 수정 후 다시 확인할 것
+## 경로를 분리한 뒤
 
-[Gateway 리뷰에서](https://github.com/Hyundai-Autoever-4th-ERP/infra/pull/54#discussion_r4924417756) 로그인과 토큰 재발급은 액세스 토큰 없이 Auth로 보내고, 사용자 API와 로그아웃에는 차단 검사를 적용하자고 제안했다. 수정 후에는 아래 세 가지를 한 번에 확인해야 한다.
+[Gateway #56](https://github.com/Hyundai-Autoever-4th-ERP/infra/pull/56)에서 로그인과 토큰 재발급 POST 요청을 공개 경로로 분리하고 사용자 API와 로그아웃에 액세스 토큰 필터를 적용했다. [#54](https://github.com/Hyundai-Autoever-4th-ERP/infra/pull/54)의 Redis 조회까지 연결한 뒤 같은 절차를 반복했다.
 
-1. 로그인으로 받은 토큰을 보관하고 계정을 정지한다. Blue와 Green 양쪽에서 부품과 내 정보가 모두 403을 반환해야 한다.
-2. 정지 상태에서 슬롯을 재시작해도 같은 결과가 나와야 한다. 해제 후에는 아직 만료되지 않은 액세스 토큰으로 두 요청이 성공해야 한다.
-3. 로그인과 재발급 요청이 Gateway에서 막히지 않는지 확인한다. 정지 때 폐기한 리프레시 토큰은 해제 후에도 Auth가 거절해야 한다.
+로컬에서 정지 직후 Blue와 Green 모두 부품과 내 정보 조회에 403을 반환했다. Green을 재시작해도 차단이 유지됐다. 정지를 해제하니 두 요청 모두 200으로 돌아왔고, 폐기한 리프레시 토큰은 계속 401이었다. [V1과 V2의 차단 시간 및 부하 비교](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gateway-blocklist-benchmark)에 측정 조건과 결과를 정리했다.
 
-로컬에서 Auth에 직접 보낸 내 정보 요청도 정지 중 200이었다. Gateway 필터는 직접 호출에 관여하지 않는다. 배포 전에는 외부 사용자 요청이 반드시 Gateway를 거치는지도 따로 확인해야 한다.
+이 검사는 Gateway를 통과하는 외부 요청에 적용된다. 서비스에 직접 보낸 요청은 Gateway 필터를 거치지 않는다.
 
-검증한 코드 · [Auth 879bfd2](https://github.com/Hyundai-Autoever-4th-ERP/erp-auth/blob/879bfd21ad869dd006ce35cdf1a2cff4f9b6d195/src/main/java/erp/auth/user/service/UserService.java#L171-L203) · [Gateway 35364d0](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/35364d0fdd5d0f8d317c6fe9ef8188d1738da54f/api-gateway/src/main/java/erp/gateway/AccessTokenGatewayFilterFactory.java#L50-L76) · [Item 62b5002](https://github.com/Hyundai-Autoever-4th-ERP/erp-item/commit/62b5002aca49c30437923ea2e9df4cea761f3dde)
+최초 재현에 사용한 코드 · [Auth 879bfd2](https://github.com/Hyundai-Autoever-4th-ERP/erp-auth/blob/879bfd21ad869dd006ce35cdf1a2cff4f9b6d195/src/main/java/erp/auth/user/service/UserService.java#L171-L203) · [Gateway 35364d0](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/35364d0fdd5d0f8d317c6fe9ef8188d1738da54f/api-gateway/src/main/java/erp/gateway/AccessTokenGatewayFilterFactory.java#L50-L76) · [Item 62b5002](https://github.com/Hyundai-Autoever-4th-ERP/erp-item/commit/62b5002aca49c30437923ea2e9df4cea761f3dde)
 
 [다음 글 · Gateway가 UP인데 부품 조회는 왜 503일까?](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gateway-redis-health)

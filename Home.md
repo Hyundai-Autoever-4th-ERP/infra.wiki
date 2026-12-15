@@ -14,6 +14,7 @@
 - [계정을 정지했는데 왜 내 정보는 계속 조회될까?](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gateway-suspended-account) — 같은 토큰으로 부품 조회는 403, 내 정보 조회는 200이 나온 이유
 - [Gateway가 UP인데 부품 조회는 왜 503일까?](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gateway-redis-health) — Redis를 멈추고 두 슬롯에서 비교한 세 가지 요청
 - [같은 Redis를 사용하면서 권한은 어떻게 분리할까?](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gateway-redis-acl) — Gateway가 차단 키의 존재 여부만 확인하도록 설정한 과정
+- [정지 후 599초와 Redis 조회 비용](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gateway-blocklist-benchmark) — V1과 V2의 차단 시간, 응답 시간과 재발급 횟수 비교
 
 ## 빌드와 배포에서 겪은 세 가지 문제
 
