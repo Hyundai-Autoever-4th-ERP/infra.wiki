@@ -1,12 +1,13 @@
 # 개발 서버 운영 문서 모음
 
-개발 API와 Jenkins는 서로 다른 AWS 가상 서버(EC2)에서 실행된다. **빌드가 멈춰도 이미 배포된 ERP는 계속 동작할 수 있다.** 문제가 생긴 화면과 마지막으로 성공한 작업을 먼저 확인한다.
+개발 API와 Grafana는 같은 AWS 가상 서버(EC2)에서 실행하고 Jenkins는 별도 서버에서 실행한다. **빌드가 멈춰도 이미 배포된 ERP는 계속 동작할 수 있다.** 문제가 생긴 화면과 마지막으로 성공한 작업을 먼저 확인한다.
 
 ## 팀원이 먼저 확인할 것
 
 | 증상 | 첫 확인 | 자세한 절차 |
 | --- | --- | --- |
-| 브라우저에 인증서 경고가 뜬다 | 주소가 개발 API인지 Jenkins인지 보고 인증서의 도메인과 만료일을 확인한다. | [서버별 인증서 점검](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/certificate-renewal) |
+| API가 느리거나 오류가 늘었다 | [Grafana](https://cog-monitor.duckdns.org/d/erp-dev)에서 발생 시각을 맞추고 Gateway 지표 수집, Redis 조회, 서비스 상태를 차례로 본다. | [대시보드 읽는 법과 경보 기준](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/grafana-prometheus) |
+| 브라우저에 인증서 경고가 뜬다 | 개발 API·Grafana·Jenkins 중 어느 주소에서 경고가 뜨는지 보고 인증서의 도메인과 만료일을 확인한다. | [서버별 인증서 점검](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/certificate-renewal) |
 | Swagger는 열리는데 부품 조회가 거절된다 | 로그인 후 부품 목록을 조회하고 응답의 상태 숫자와 오류 코드를 함께 본다. | [401·403 구분](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/item-auth-token) · [503 원인 확인](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gateway-redis-health) |
 | 빌드가 대기 중이다 | Jenkins에서 빌드 노드가 오프라인인지, 디스크 경고가 있는지 확인한다. | [디스크 사용량과 자동 정리](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/jenkins-disk) |
 | 빌드할 때 같은 파일을 또 받는다 | 두 빌드의 브랜치와 다운로드 기록을 비교한다. | [Gradle 캐시](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gradle-cache) |
@@ -15,9 +16,9 @@
 
 ## 인프라 담당자에게 확인을 요청할 때
 
-- **API 문제** — 발생 시각(한국 시각), 요청 경로와 방식, 응답 상태와 오류 코드, 확인한 슬롯을 전달한다. 비밀번호와 토큰, 쿠키는 제외한다.
+- **API 문제** — 발생 시각(한국 시각), 요청 경로와 방식, 응답 상태와 오류 코드, 확인한 슬롯과 응답 헤더의 `X-Request-Id`를 전달한다. 비밀번호와 토큰, 쿠키는 제외한다.
 - **배포 문제** — 서비스 이름, 빌드 링크와 번호, 배포 커밋, 실행 시각을 전달한다. 명령 ID가 보이면 함께 전달한다.
 
 담당자는 Jenkins에서 배포 결과를 확인할 수 없을 때 AWS Systems Manager(SSM)의 실행 기록을 대조한다. 기존 명령이 끝났는지 확인한 뒤에 [복구와 재배포 중 무엇이 필요한지](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/jenkins-deployment-recovery) 판단한다.
 
-[위키 홈](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki) · [통합 Swagger](https://cog-erp.duckdns.org/swagger-ui/index.html) · [Jenkins](https://cog-jenkins.duckdns.org/) · [팀 인프라·배포 가이드](https://app.notion.com/p/4246da9ae26a8155865dc26bada91738)
+[위키 홈](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki) · [통합 Swagger](https://cog-erp.duckdns.org/swagger-ui/index.html) · [Jenkins](https://cog-jenkins.duckdns.org/) · [Grafana](https://cog-monitor.duckdns.org/d/erp-dev) · [팀 인프라·배포 가이드](https://app.notion.com/p/4246da9ae26a8155865dc26bada91738)

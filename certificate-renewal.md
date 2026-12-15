@@ -7,9 +7,10 @@
 | 팀원이 여는 주소 | 인증서를 점검하는 곳 |
 | --- | --- |
 | 개발 API·Swagger · `cog-erp.duckdns.org` | 개발 EC2(가상 서버)의 `erp-cert-renew.timer` |
+| [Grafana](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/grafana-prometheus) · `cog-monitor.duckdns.org` | 개발 API와 같은 EC2의 `erp-cert-renew.timer` |
 | Jenkins · `cog-jenkins.duckdns.org` | Jenkins EC2의 `erp-jenkins-cert.timer` |
 
-두 서버는 각자 자기 도메인의 인증서를 관리한다. 아래 45초 설정과 로그 예시는 **개발 API 서버** 기준이다. [Nginx 도메인 설정](https://github.com/Hyundai-Autoever-4th-ERP/infra/tree/main/deploy/nginx)
+개발 서버는 API와 [Grafana의 인증서](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/setup-https.sh)를 각각 발급받고 같은 타이머로 점검한다. Jenkins 서버는 자체 타이머로 점검한다. 아래 45초 설정과 로그 예시는 **개발 API 서버** 기준이다. [Nginx 도메인 설정](https://github.com/Hyundai-Autoever-4th-ERP/infra/tree/main/deploy/nginx)
 
 ## 서버를 켜면 어떤 일이 일어날까?
 

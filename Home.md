@@ -2,7 +2,7 @@
 
 지점 직원이 부품을 조회할 때, 로그인한 뒤 계정이 정지됐다면 어디서 요청을 막을까? 부품 서비스가 새 버전으로 바뀌는 동안에도 같은 주소를 쓸 수 있는 이유는 뭘까? 이 위키는 팀이 개발 서버에서 직접 확인한 동작과 그 구성을 선택한 이유를 담았다.
 
-[통합 Swagger](https://cog-erp.duckdns.org/swagger-ui/index.html) · [Jenkins](https://cog-jenkins.duckdns.org/) · [로컬 실행과 배포 설정](https://github.com/Hyundai-Autoever-4th-ERP/infra#readme) · [팀 인프라·배포 가이드](https://app.notion.com/p/4246da9ae26a8155865dc26bada91738)
+[통합 Swagger](https://cog-erp.duckdns.org/swagger-ui/index.html) · [Jenkins](https://cog-jenkins.duckdns.org/) · [Grafana](https://cog-monitor.duckdns.org/d/erp-dev) · [로컬 실행과 배포 설정](https://github.com/Hyundai-Autoever-4th-ERP/infra#readme) · [팀 인프라·배포 가이드](https://app.notion.com/p/4246da9ae26a8155865dc26bada91738)
 
 > **배포가 멈췄다면** 다시 실행하기 전에 Jenkins의 마지막 로그를 [복구 절차](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/jenkins-deployment-recovery)와 대조한다. Jenkins가 대기를 끝낸 뒤에도 서버에서는 배포가 진행 중일 수 있다.
 
@@ -16,6 +16,7 @@
 
 | 증상 | 먼저 볼 글 |
 | --- | --- |
+| 여러 API가 느려지거나 오류가 늘었다 | [Grafana에서 장애 범위 좁히기](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/grafana-prometheus) |
 | 로그인했는데 부품 조회나 단가 수정이 거절된다 | [401과 403을 구분하는 방법](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/item-auth-token) |
 | 서버 상태는 정상인데 부품 조회가 503으로 실패한다 | [정상 직원의 토큰으로 확인할 것](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gateway-redis-health) |
 | 사용을 중단한 부품이 목록에 남아 있다 | [사용 가능 여부와 검색 조건](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/item-deactivation) |

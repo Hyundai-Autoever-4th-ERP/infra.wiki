@@ -22,11 +22,15 @@
 - [알림 재전송과 중복 판정](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/notification-retry)
 - [부품 검색과 알림 조회 실험](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/item-notification-benchmark)
 
-**빌드와 배포**
+**모니터링과 배포**
+
+- [Grafana와 Prometheus로 장애 찾기](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/grafana-prometheus)
+- [블루·그린 전환과 복구](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-rollback)
+- [HTTPS 인증서 갱신](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/certificate-renewal)
+
+**빌드**
 
 - [Jenkins 디스크 부족](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/jenkins-disk)
 - [Gradle 다운로드 캐시](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gradle-cache)
 - [동시 빌드와 CPU 제한](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/build-cache-benchmark)
 - [재고 DB 업그레이드 검사](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/inventory-db-upgrade)
-- [블루·그린 전환과 복구](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-rollback)
-- [HTTPS 인증서 갱신](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/certificate-renewal)
