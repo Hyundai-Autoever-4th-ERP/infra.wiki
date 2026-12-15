@@ -1,91 +1,104 @@
-# 개발 EC2 인프라 상세 해설
+# 부품 한 건을 조회하는 동안 새 버전이 배포된다면?
 
-지점 직원이 부품 목록을 열 때 쓰는 주소는 하나다. 그 뒤에서는 게이트웨이가 요청을 부품 서비스에 전달하고, 부품 서비스가 자기 데이터베이스에서 목록을 읽는다. 팀원이 부품 서비스의 새 버전을 배포해도 직원이 쓰는 주소는 그대로다. **업무별로 요청을 나누는 곳**과 **지금 요청을 받을 버전을 고르는 곳**을 따로 두었기 때문이다.
+지점 직원이 부품 목록을 열었다. 마침 팀원이 부품 서비스의 새 버전을 배포하고 있다. **직원은 같은 주소를 계속 쓴다.** 서버 안에서 어느 버전이 새 요청을 받을지만 바꾸기 때문이다.
+
+[전체 서비스 흐름도](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-architecture)에서 본 여섯 서비스 중 여기서는 부품 서비스(Item) 하나만 따라간다.
 
 ## 1. 사용자가 ERP에서 부품을 조회하면
 
-**Nginx**는 외부 요청을 처음 받는 웹 서버입니다. **API 게이트웨이**는 요청 주소를 보고 어느 서비스로 보낼지 정하고, 보호된 경로에서는 접근 토큰을 검증합니다. 예를 들어 부품 목록을 요청하면 내부 라우터가 부품 서비스로 전달하고, 부품 서비스가 데이터베이스에서 목록을 읽습니다.
+직원이 로그인한 뒤 부품 목록을 여는 상황이다. 화면에서 서버로 보내는 요청은 `GET /api/v1/items` 한 건이다.
 
 ```mermaid
 flowchart TD
-    user["ERP 화면 또는 Swagger 사용자"] -->|HTTPS 요청| nginx["개발 서버의 Nginx"]
-    nginx --> gateway["API 게이트웨이"]
-    gateway -->|토큰 검증| token["접근 토큰 검증 필터"]
-    gateway -->|요청 경로에 따라 전달| router["내부 서비스 라우터"]
-    swagger["통합 API 문서 화면 · Swagger UI"] -->|서비스별 문서 조회| nginx
-
-    router --> auth["인증"]
-    router --> item["부품"]
-    router --> inventory["재고"]
-    router --> procurement["구매"]
-    router --> sales["판매"]
-    router --> notification["알림"]
-
-    auth & item & inventory & procurement & sales & notification -->|조회·저장| db[("RDS PostgreSQL · 서비스별 DB")]
-    auth -.->|전용망으로 연결| redis[("인증용 Redis")]
-    sales -->|부품 조회 요청| router
-    procurement -.->|알림 전송 경로| router
+    screen["부품 목록 요청"] --> web["외부 Nginx"]
+    web --> gw["Gateway · 토큰 검사"]
+    gw -->|유효한 토큰| redis[("Redis · 사번별 차단 키 조회")]
+    redis --> gate{"차단 키가 있나?"}
+    gate -->|없음| router["내부 Nginx · 현재 버전 선택"]
+    gate -->|있음| stop["403 · 요청 거절"]
+    router --> item["Item · 직원 권한 확인"]
+    item --> db[("부품 DB · 목록 조회")]
 ```
 
-### 부품 조회 한 건 따라가기
+**Nginx가 왜 두 번 나올까?** 외부 Nginx는 인터넷에서 받은 요청을 현재 사용 중인 Gateway에 연결한다. 내부 Nginx는 Gateway가 고른 서비스의 현재 버전에 연결한다. 예를 들어 Item을 새 버전으로 바꿔도 Gateway는 계속 `erp-item:8082`로 요청할 수 있다.
 
-1. **브라우저 → 호스트 Nginx.** 개발 EC2는 서비스가 실행되는 가상 서버다. 이 서버의 입구인 Nginx가 HTTPS 연결을 받고, API 요청을 현재 사용 중인 게이트웨이로 넘긴다.
-2. **게이트웨이 → 내부 라우터.** 게이트웨이는 `GET /api/v1/items`를 부품 서비스 경로로 인식한다. 이 경로에는 `AccessToken` 필터가 적용된다. 요청에 담긴 접근 토큰을 검증한 뒤 부품 서비스의 고정 주소로 보낸다. 로그인과 API 문서 조회에는 각각 별도의 경로 규칙이 있다.
-3. **내부 라우터 → 부품 서비스.** 고정 주소 `erp-item:8082`로 들어온 요청을 내부 Nginx가 현재 사용 중인 부품 컨테이너로 연결한다. 부품 서비스는 직원의 권한을 확인하고 자기 DB를 조회한다. 서비스 여섯 개는 같은 RDS PostgreSQL 서버를 쓰되 업무별 DB를 나눠 쓴다.
+**로그인한 직원도 왜 다시 확인할까?** 로그인한 뒤에 관리자가 계정을 정지할 수 있다. 인증 서비스(Auth)는 정지할 때 Redis에 사번별 차단 표시를 남긴다. Gateway는 부품 조회 요청을 받을 때마다 유효한 토큰의 사번으로 이 표시를 확인한다.
 
-통합 Swagger는 브라우저에서 API 문서를 읽고 요청을 시험하는 화면이다. 서비스 목록에서 부품을 고르면 게이트웨이가 `/docs/item` 요청을 부품 서비스의 `/v3/api-docs`로 전달한다. **문서가 열리는지**와 **로그인한 직원이 부품을 조회할 수 있는지**는 서로 다른 경로로 확인한다.
+| 상황 | 직원에게 돌아오는 결과 |
+| --- | --- |
+| 액세스 토큰이 없거나 만료됨 | 401 · 유효한 토큰이 필요하다. |
+| 로그인 이후 계정이 정지됨 | 403 `ACCOUNT_SUSPENDED` · Item으로 전달하지 않는다. |
+| Redis에서 차단 여부를 확인하지 못함 | 503 `AUTH_UNAVAILABLE` · 확인할 수 없어 요청을 멈춘다. |
+| 검사를 통과하고 Item의 조회 권한도 있음 | 200 · 부품 목록을 받는다. 조회 결과가 비어도 성공이다. |
 
-[호스트 Nginx 설정](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/cf49ea12b8e97a8f47c2972d26e4a441b240749c/deploy/nginx/cog-erp.conf) · [게이트웨이 경로와 필터](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/cf49ea12b8e97a8f47c2972d26e4a441b240749c/api-gateway/src/main/resources/application.yml) · [통합 Swagger 초기화](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/cf49ea12b8e97a8f47c2972d26e4a441b240749c/api-gateway/src/main/resources/static/swagger-ui/init.js) · [부품 API의 401과 403](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/item-auth-token)
+### 직접 확인하기
 
-### 그림에서 판매·구매 서비스의 화살표가 되돌아가는 이유
+[통합 Swagger](https://cog-erp.duckdns.org/swagger-ui/index.html)는 브라우저에서 API 설명을 읽고 직접 요청을 보낼 수 있는 화면이다.
 
-지점 직원이 판매 요청서에 품번 두 개를 넣으면, 판매 서비스가 두 품번을 모아 부품 서비스에 한 번에 조회한다. 직원이 로그인할 때 받은 토큰을 함께 보내므로 부품 서비스는 누구의 요청인지 확인할 수 있다. 판매 서비스는 조회 결과를 받은 뒤 요청서 작성을 이어간다.
+1. 부품 문서를 연다. 이때 Gateway는 `/docs/item`을 Item의 `/v3/api-docs`로 연결한다.
+2. [로그인하고 토큰을 등록한 뒤](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/item-auth-token) `GET /api/v1/items`를 실행한다.
+3. 응답이 200이고 `data.content`에 목록이 들어오는지 확인한다. 문서가 열려도 두 번째 요청은 토큰과 차단 상태에 따라 거절될 수 있다.
 
-실선의 부품 조회는 판매 코드에서 확인할 수 있는 호출이다. 점선은 구매 서비스에 열려 있는 알림 전달 경로다. 알림 서비스는 내부 발신 요청의 서비스 토큰과 권한을 확인한다. 서비스마다 접속할 수 있는 내부망이 다르므로, 게이트웨이에서 조회가 성공해도 판매 서비스에서 부품에 도달하는 경로는 따로 확인한다.
+<details>
+<summary>개발자용 · 요청 경로와 인증 코드</summary>
 
-인증용 Redis는 인증 서비스의 두 버전이 같은 내부 주소로 접속할 수 있도록 구성돼 있다. 기존 인증 구조 문서에서 확인한 **갱신 토큰 해시**의 저장 위치는 PostgreSQL의 `refresh_token` 테이블이다. 갱신 토큰은 로그인 상태에서 새 접근 토큰을 받을 때 쓰인다.
+- [외부 Nginx 설정](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/deploy/nginx/cog-erp.conf) · [Gateway 라우팅 규칙](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/api-gateway/src/main/resources/application.yml) · [Swagger 초기화](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/api-gateway/src/main/resources/static/swagger-ui/init.js)
+- [토큰 검증과 요청 거절](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/api-gateway/src/main/java/erp/gateway/AccessTokenGatewayFilterFactory.java) · [Redis에서 차단 키 조회](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/api-gateway/src/main/java/erp/gateway/AccessBlocklist.java)
+- [Auth는 리프레시 토큰 해시를 Redis에 저장한다](https://github.com/Hyundai-Autoever-4th-ERP/erp-auth/blob/main/src/main/java/erp/auth/auth/repository/RefreshTokenStore.java#L22-L35). 새 액세스 토큰을 발급할 때 쓰는 값이다. Gateway는 [별도 계정](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gateway-redis-acl)으로 차단 키의 존재 여부만 확인한다.
 
-[판매 서비스의 부품 조회 코드](https://github.com/Hyundai-Autoever-4th-ERP/erp-sales/blob/f3c4d46/src/main/java/erp/sales/client/item/HttpItemClient.java) · [서비스별 내부망과 슬롯](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/cf49ea12b8e97a8f47c2972d26e4a441b240749c/compose.blue-green.yaml) · [내부 주소와 인증 저장소 설명](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-architecture)
+</details>
+
+### 판매 요청서를 작성할 때도 같은 경로일까?
+
+직원이 품번 두 개를 담아 판매 요청서를 보내면, 판매 서비스(Sales)가 두 품번을 모아 Item에 한 번에 조회한다. 이때 Sales는 직원 토큰을 함께 보내고 **내부 Nginx를 통해** Item에 연결한다. 브라우저에서 부품 목록이 열려도 Sales가 쓰는 내부 연결은 따로 확인해야 한다.
+
+구매 서비스도 내부망을 통해 알림 서비스에 연결할 수 있다. 알림을 보내려면 발신 서비스를 식별하는 토큰이 필요하다.
+
+[Sales의 부품 조회 코드](https://github.com/Hyundai-Autoever-4th-ERP/erp-sales/blob/f3c4d46/src/main/java/erp/sales/client/item/HttpItemClient.java) · [서비스별 연결 범위와 호출 예제](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-architecture#서비스-간-동기-http-호출은-restclient로)
 
 ## 2. 팀원이 새 버전을 배포하면
 
-**블루·그린 배포**는 기존 버전이 요청을 처리하는 동안 새 버전을 따로 띄우는 방식입니다. Jenkins가 배포할 이미지를 저장하고 EC2에 배포를 요청하면, EC2에서 새 버전을 실행합니다. 새 버전의 API가 정상 동작하는지 점검한 뒤 요청이 향하는 곳을 바꿉니다.
+부품 서비스는 두 자리 중 한 곳에서 요청을 처리한다. 각 자리를 **슬롯**이라고 부르고, 구분하기 위해 Blue와 Green이라는 이름을 붙였다. 지금은 Blue가 요청을 받고 있다고 가정하자.
 
 ```mermaid
 flowchart TD
-    jenkins["Jenkins 공통 배포 파이프라인<br/>erpService.groovy"]
-    jenkins -->|컨테이너 이미지 업로드| ecr[("이미지 저장소 · Amazon ECR")]
-    jenkins -->|원격 배포 요청| ssm["AWS SSM<br/>deploy-dev.sh"]
-    ssm -.->|EC2에서 실행| deploy["EC2 배포 스크립트<br/>deploy-service.sh"]
-    deploy --> engine["블루·그린 배포 제어<br/>blue-green.py"]
-
-    engine -->|새 버전 기동| gateway["API 게이트웨이 또는 배포 대상 서비스"]
-    engine -->|기본 동작 점검| checks["API 점검 스크립트<br/>check-dev-api.sh"]
-    engine -->|업무 서비스 경로 전환| router["내부 서비스 라우터"]
-    engine -->|게이트웨이 경로 전환| nginx["개발 서버의 Nginx"]
-
-    test["배포 자동 테스트<br/>test-blue-green.py"] -->|배포 동작 검증| engine
+    start["Blue가 요청을 처리한다"] --> newslot["Green에 새 버전을 띄운다"]
+    newslot --> ready{"조회 성공?"}
+    ready -->|아니요| keep["Blue를 계속 사용한다"]
+    ready -->|예| switcher["새 요청을 Green으로 보낸다"]
+    switcher --> check{"공개 주소도 정상?"}
+    check -->|아니요| back["Blue로 복원 후 재검사"]
+    check -->|예| finish["기존 요청 완료 후 Blue 중지"]
 ```
 
-### 그림 속 스크립트가 배포 한 건을 처리하는 순서
+이렇게 기존 버전이 일하는 동안 다른 자리에 새 버전을 띄워 확인하는 방식을 **블루·그린 배포**라고 한다. 다음 배포에서는 두 색의 역할이 바뀐다.
 
-예를 들어 부품의 블루가 요청을 받고 있다면 그린에 새 버전을 띄운다. 여기서 색은 두 실행 자리인 **슬롯**을 뜻한다.
-
-| 시점 | 실제로 확인하는 것 |
+| 시점 | 부품 서비스에서 확인하는 것 |
 | --- | --- |
-| 빌드 후 | Jenkins 배포 스크립트가 이미지를 ECR에 올리고, 이미지 내용을 식별하는 값인 **다이제스트**를 얻는다. SSM은 이 값과 대상 서비스 이름을 개발 EC2에 전달한다. |
-| 전환 전 | 배포 스크립트가 기존 슬롯의 공개 경로를 먼저 확인한다. 이어서 Docker Compose로 반대 슬롯을 띄우고, 요청한 이미지인지와 실제 API 응답을 검사한다. 이 단계에서는 기존 슬롯이 계속 요청을 받는다. |
-| 전환할 때 | 부품처럼 **업무 서비스**를 배포하면 내부 Nginx의 해당 서비스 경로를 바꾼다. **게이트웨이**를 배포하면 호스트 Nginx가 바라보는 게이트웨이 포트를 바꾼다. 두 경우 모두 Nginx 설정 문법을 검사한 뒤 적용한다. |
-| 전환 후 | 외부 응답 헤더에서 새 슬롯이 응답했는지 확인하고 API를 다시 호출한다. 부품 배포는 판매 서비스의 네트워크에서도 부품 목록을 조회한다. 게이트웨이 배포는 추가 Swagger 검증까지 통과해야 확정된다. |
+| 전환 전 | Blue가 정상인지 확인하고 Green을 직접 호출한다. 직원의 요청은 계속 Blue가 받는다. |
+| 전환 직후 | 직원이 쓰는 주소에서 부품 문서를 연다. 200 응답과 함께 `X-ERP-Item-Slot: green`이 오는지 보고, 부품 목록도 조회한다. |
+| 확정 전 | 판매 서비스가 쓰는 내부망에서도 부품 조회를 확인한다. 이전 버전이 처리하던 요청이 끝나면 새 버전을 기록하고 Blue를 중지한다. |
 
-예를 들어 부품 목록 검사는 HTTP 성공 여부와 응답 본문의 `data.content`가 목록인지까지 살핀다. 부품이 0개면 빈 목록도 정상이다. 새 슬롯의 직접 검사가 실패하면 그 버전으로 경로를 넘기지 않고, 전환 뒤 검사에서 실패하면 복구 절차가 기존 슬롯을 다시 가리키게 한다. `ci/test-blue-green.py`는 이 배포 로직을 시험하는 테스트 코드이고, 배포 도중 실행하는 API 검사는 `deploy/check-dev-api.sh`가 맡는다.
+부품 서비스를 배포할 때는 **내부 Nginx**의 연결 대상을 바꾼다. Gateway 자체를 배포할 때는 **외부 Nginx**가 연결하는 포트를 바꾸고, Jenkins에서 Swagger로 API를 직접 실행해 본 뒤 확정한다.
 
-[Jenkins 공통 파이프라인](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/cf49ea12b8e97a8f47c2972d26e4a441b240749c/vars/erpService.groovy) · [ECR 업로드와 SSM 요청](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/cf49ea12b8e97a8f47c2972d26e4a441b240749c/resources/erp/deploy-dev.sh) · [EC2 배포 진입점](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/cf49ea12b8e97a8f47c2972d26e4a441b240749c/deploy/deploy-service.sh) · [슬롯 전환과 복구 코드](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/cf49ea12b8e97a8f47c2972d26e4a441b240749c/deploy/blue-green.py) · [API 검사](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/cf49ea12b8e97a8f47c2972d26e4a441b240749c/deploy/check-dev-api.sh) · [배포 로직 테스트](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/cf49ea12b8e97a8f47c2972d26e4a441b240749c/ci/test-blue-green.py)
+<details>
+<summary>개발자용 · Jenkins에서 EC2까지 배포 한 건 따라가기</summary>
+
+1. [도메인 공통 파이프라인](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/vars/erpService.groovy) 또는 [수동 배포 작업](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/Jenkinsfile.dev)이 지정한 버전을 빌드하고 검사한다.
+2. [배포 요청 스크립트](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/resources/erp/deploy-dev.sh)가 테스트를 통과한 프로그램을 컨테이너 이미지로 묶어 AWS 이미지 저장소(ECR)에 올린다. 이미지 내용을 식별하는 값인 다이제스트와 서비스 이름을 AWS의 원격 명령 서비스(SSM)로 개발 서버(EC2)에 전달한다.
+3. [EC2 배포 스크립트](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/deploy/deploy-service.sh)가 [슬롯 전환 코드](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/deploy/blue-green.py)를 실행한다. 메모리 여유와 기존 슬롯 상태를 확인하고 [Docker Compose](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/compose.blue-green.yaml)로 새 슬롯을 띄운다. 이미지가 일치하는지 확인하고 Nginx 설정은 문법 검사 후 적용한다.
+4. [배포 중 API 검사](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/deploy/check-dev-api.sh)는 응답 코드와 본문을 확인한다. [슬롯 전환 자동 테스트](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/ci/test-blue-green.py)는 이 배포 로직 자체를 시험한다.
+
+</details>
 
 ## 증상에서 다음 문서 찾기
 
-| 보이는 증상 | 먼저 확인할 곳 |
+| 보이는 증상 | 다음에 확인할 것 |
 | --- | --- |
-| Swagger 문서는 열리는데 부품 목록이 401 또는 403이다 | 로그인 토큰 검증과 부품 권한 확인 단계를 따라간다. [부품 API 인증과 권한](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/item-auth-token) |
-| 판매 요청서를 작성할 때만 부품 조회가 실패한다 | 판매 서비스가 쓰는 내부 주소, 직원 토큰 전달, 응답 대기 시간을 확인한다. [RestClient 연동 예시](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-architecture#서비스-간-동기-http-호출은-restclient로) |
-| 새 컨테이너는 켜졌지만 Jenkins에서 배포가 실패했다 | 후보 슬롯 직접 검사, 경로 전환, 전환 후 검사 중 어느 단계였는지 배포 로그에서 찾는다. [배포 판정과 복구 기록](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-rollback) |
+| Swagger는 열리는데 부품 목록이 401 또는 403이다 | [로그인 토큰과 직원 권한](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/item-auth-token) |
+| 서버 상태가 정상인데 유효한 토큰을 붙이면 503이다 | [Gateway와 Redis 연결](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gateway-redis-health) |
+| 판매 요청서를 만들 때만 부품 조회가 실패한다 | [Sales의 내부 주소와 토큰 전달](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-architecture#서비스-간-동기-http-호출은-restclient로) |
+| 배포가 도중에 멈췄다 | [Jenkins 마지막 로그에 따른 복구 순서](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/jenkins-deployment-recovery) |
+| 배포한 버전이 실제로 응답하는지 궁금하다 | [응답 헤더와 배포 판정 기준](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-rollback) |
+
+**다음 글** · [계정을 정지했는데 왜 내 정보는 계속 보였을까?](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gateway-suspended-account)

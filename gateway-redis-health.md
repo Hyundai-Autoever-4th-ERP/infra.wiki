@@ -1,10 +1,14 @@
 # Gateway가 UP인데 부품 조회는 왜 503일까?
 
-Redis를 멈추고 Gateway에 요청을 세 번 보냈다. 헬스체크는 200, 토큰 없이 보낸 부품 조회는 401이었다. 마지막으로 방금 전까지 쓰던 유효한 토큰을 붙였더니 503이 돌아왔다. **토큰을 붙여야 비로소 장애가 보였다.**
+Gateway가 상태 확인 요청(헬스체크)에 `UP`이라고 응답했다. 직원도 부품을 조회할 수 있을까?
+
+로컬에서 Redis를 멈추고 Gateway에 요청을 세 번 보냈다. 헬스체크는 200, 토큰 없이 보낸 부품 조회는 401이었다. 마지막으로 방금 전까지 쓰던 유효한 토큰을 붙였더니 503이 돌아왔다. **토큰을 붙여야 비로소 장애가 보였다.**
 
 2026년 12월 15일에 [Gateway #54](https://github.com/Hyundai-Autoever-4th-ERP/infra/pull/54)와 [인프라 #53](https://github.com/Hyundai-Autoever-4th-ERP/infra/pull/53)을 조합해 로컬에서 재현했다. Gateway와 Redis는 실제로 띄우고, Item 자리에는 요청이 도착하면 무조건 204를 돌려주는 Nginx를 뒀다. 이 실험에서 204는 요청이 Gateway를 통과했다는 뜻이다.
 
 ## Redis를 멈춘 뒤 두 슬롯의 응답
+
+Blue와 Green은 같은 Gateway를 두 곳에 띄워 배포할 때 번갈아 사용하는 자리다. 두 곳 모두 같은 Redis에서 계정의 정지 여부를 확인한다.
 
 | 요청 | Blue | Green | 확인한 내용 |
 | --- | --- | --- | --- |
@@ -16,7 +20,7 @@ Redis를 멈추고 Gateway에 요청을 세 번 보냈다. 헬스체크는 200, 
 
 [요청을 처리하는 코드](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/35364d0fdd5d0f8d317c6fe9ef8188d1738da54f/api-gateway/src/main/java/erp/gateway/AccessTokenGatewayFilterFactory.java#L50-L76)를 보면 토큰이 없거나 만료됐을 때는 Redis에 물어볼 일이 없다. 유효한 토큰이 들어오면 그때 사번으로 차단 키가 있는지 확인한다. [조회 제한 시간은 1초](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/35364d0fdd5d0f8d317c6fe9ef8188d1738da54f/api-gateway/src/main/java/erp/gateway/AccessBlocklist.java#L13-L25)다. 연결에 실패하거나 제한 시간을 넘기면 정지 여부를 판단할 수 없어서 요청을 거절한다.
 
-실험 중에는 Redis가 정상일 때 차단 키를 추가했다가 지워 보기도 했다. 두 슬롯 모두 204에서 403으로 바뀌었고 Green을 재시작해도 403이었다. 키를 지우자 204로 돌아왔다. **403은 차단을 확인한 결과이고, 503 `AUTH_UNAVAILABLE`은 확인에 실패한 결과다.**
+실험 중에는 Redis가 정상일 때 차단 키를 추가했다가 지워 보기도 했다. 두 슬롯 모두 204에서 403으로 바뀌었고 Green을 재시작해도 403이었다. 키를 지우자 204로 돌아왔다. **403 `ACCOUNT_SUSPENDED`는 계정이 정지됐다는 뜻이다. 503 `AUTH_UNAVAILABLE`은 정지 여부를 확인할 수 없다는 뜻이다.**
 
 ## 배포할 때 무엇을 확인할까?
 

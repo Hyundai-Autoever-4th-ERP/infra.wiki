@@ -1,36 +1,31 @@
-### 현대파츠 ERP 인프라
+### [현대파츠 ERP 인프라](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki)
 
-[전체 글](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki)
+[배포가 멈췄을 때](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/jenkins-deployment-recovery) · [운영 문서](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/reference-notes)
 
-**서비스 구조와 연동**
+**처음 읽는 순서**
 
-- [개발 서버 서비스 흐름도](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-architecture)
-- [요청 처리와 배포 흐름 상세 해설](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/infrastructure-walkthrough)
-- [RestClient 적용 가이드](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-architecture#서비스-간-동기-http-호출은-restclient로)
+1. [개발 서버 한눈에 보기](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-architecture)
+2. [부품 조회와 배포 흐름](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/infrastructure-walkthrough)
+3. [계정 정지 후 내 정보 조회](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gateway-suspended-account)
 
-**부품·알림 개발**
+**인증과 계정 정지**
 
 - [부품 API의 401과 403](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/item-auth-token)
+- [헬스체크 UP과 업무 요청 503](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gateway-redis-health)
+- [Auth와 Gateway의 Redis 권한](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gateway-redis-acl)
+- [V1·V2 부하와 차단 시간 비교](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gateway-blocklist-benchmark)
+
+**서비스 연동**
+
+- [RestClient 호출 예제](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-architecture#서비스-간-동기-http-호출은-restclient로)
 - [사용 중단 부품 조회](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/item-deactivation)
 - [알림 재전송과 중복 판정](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/notification-retry)
 
-**Gateway와 계정 정지**
-
-- [계정 정지 후 내 정보 조회](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gateway-suspended-account)
-- [헬스체크 UP과 업무 요청 503](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gateway-redis-health)
-- [Gateway 전용 Redis 권한](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gateway-redis-acl)
-- [V1·V2 부하와 차단 시간 비교](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gateway-blocklist-benchmark)
-
-**빌드와 배포 회고**
+**빌드와 배포**
 
 - [Jenkins 디스크 부족](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/jenkins-disk)
+- [Gradle 다운로드 캐시](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gradle-cache)
+- [동시 빌드와 CPU 제한](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/build-cache-benchmark)
 - [재고 DB 업그레이드 검사](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/inventory-db-upgrade)
-- [동시 빌드와 CPU 제한 실험](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/build-cache-benchmark)
-
-**배포·운영**
-
-- [Jenkins 배포 중단 시 복구·재시도](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/jenkins-deployment-recovery)
-- [블루·그린 배포와 복구](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-rollback)
-- [Jenkins의 Gradle 캐시](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gradle-cache)
+- [블루·그린 전환과 복구](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-rollback)
 - [HTTPS 인증서 갱신](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/certificate-renewal)
-- [개발 서버 운영 문서 모음](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/reference-notes)
