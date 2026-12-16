@@ -1,5 +1,7 @@
 # 아무도 조회하지 않는데 DB 연결이 60개인 이유
 
+서비스가 데이터베이스(DB)에 열어 둔 연결 중 지금 쓰지 않고 다음 요청을 기다리는 것을 **유휴 연결**이라고 한다. 예를 들어 한 직원이 부품 조회를 마친 뒤 다른 직원이 부품을 검색하면, 서비스는 DB에 새로 접속하지 않고 이 연결을 다시 쓸 수 있다.
+
 **2026년 12월 16일 개발 서버에서 업무 서비스가 유지하는 유휴 연결을 60개에서 12개로 줄였다.** 같은 조회를 초당 18건씩 보냈을 때 설정 변경 전후 모두 목표 처리량을 유지했다. 이 실험에서 확인한 가장 큰 효과는 배포 중에도 쓸 수 있는 DB 연결 여유다.
 
 [현재 RDS 상태](https://cog-monitor.duckdns.org/d/erp-db) · [설정과 검증 코드](https://github.com/Hyundai-Autoever-4th-ERP/infra/pull/66) · [장애 시 복구 순서](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/dev-operations)
