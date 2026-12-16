@@ -18,70 +18,105 @@
 
 세 패널이 모두 정상이어도 개별 API는 실패할 수 있다. 예를 들어 부품 조회가 403 `ACCOUNT_SUSPENDED`를 반환하면 [계정 정지 여부](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gateway-suspended-account)를 확인한다. 503이 나오면 응답 본문의 오류 코드까지 확인한다.
 
-## 느린 요청이나 오류 한 건을 찾는 방법
+## 증상에 맞는 화면 고르기
 
-1. **발생 시각을 맞춘다.** 같은 시간대의 경로별 초당 요청 수와 응답 시작까지 걸린 평균 시간, 상태 코드별 오류(4xx·5xx)를 비교한다. 세 패널은 최근 5분을 기준으로 계산한다. 요청이 없으면 평균 시간은 비어 있을 수 있다.
-2. **어디까지 느려졌는지 본다.** 서비스별 상태 확인 소요 시간과 Gateway의 CPU 사용률, 자바 실행 환경(JVM)의 메모리 사용량을 함께 본다. 두 자원 패널은 Gateway 프로세스만 보여 준다. EC2 전체 부하는 서버에서 따로 확인한다.
-3. **요청 한 건을 로그와 연결한다.** 브라우저 개발자 도구의 네트워크 탭에서 실패한 `/api/` 요청을 선택한다. 응답 헤더의 `X-Request-Id`를 복사해 Gateway 로그의 `requestId`로 찾는다. [Gateway](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/api-gateway/src/main/java/erp/gateway/RequestTraceFilter.java)는 여러 URL을 같은 경로 그룹으로 묶어 집계하므로 그래프만으로 개별 요청을 구별하기 어렵다.
+| 이런 일이 생겼다면 | Grafana에서 먼저 볼 곳 | 무엇을 확인할까? |
+| --- | --- | --- |
+| 여러 서비스가 동시에 실패한다 | [개발 서버](https://cog-monitor.duckdns.org/d/erp-dev) | 위의 세 패널로 공통 경로와 개별 서비스를 구분한다. |
+| 특정 요청만 늦게 돌아온다 | [API 응답 성능](https://cog-monitor.duckdns.org/d/erp-api) | 같은 경로의 요청량, 상태 코드와 p95·p99를 함께 본다. |
+| 한 건의 실패 원인을 좁히고 싶다 | [요청 추적과 서비스 로그](https://cog-monitor.duckdns.org/d/erp-logs) | 응답의 요청 ID로 Gateway 기록을 찾고 같은 시각의 서비스 오류를 확인한다. |
+| 배포한 뒤 오류가 늘었다 | [Jenkins 빌드와 배포](https://cog-monitor.duckdns.org/d/erp-cicd) | 빌드 번호와 새 버전으로 전환을 확정한 시각을 비교한다. |
+| 서버가 느리거나 배포할 공간이 없다 | [서버 자원](https://cog-monitor.duckdns.org/d/erp-infra) | 개발 서버와 Jenkins 서버의 CPU, 메모리, 루트 디스크를 구분해서 본다. |
+| 서버 부하를 일으킨 프로그램을 찾고 싶다 | [컨테이너별 자원](https://cog-monitor.duckdns.org/d/erp-containers) | 같은 시간에 CPU나 메모리 사용이 늘어난 컨테이너를 찾는다. |
+| DB 조회가 느리거나 연결이 끊긴다 | [RDS 상태](https://cog-monitor.duckdns.org/d/erp-db) | 연결 수, 가용 메모리, 남은 공간과 읽기·쓰기 지연을 비교한다. |
+| 주문 승인 알림이 오지 않는다 | [알림 Outbox와 경보](https://cog-monitor.duckdns.org/d/erp-outbox) | 발신 대기, 재시도, 최종 실패와 알림 서비스의 인앱 전달 실패를 구별한다. |
 
-**실시간 알림이 느릴 때는** 응답 시간 그래프만으로 판단하기 어렵다. Gateway는 알림 연결을 열고 응답을 시작할 때까지만 잰다. 연결을 유지하는 동안 개별 알림이 도착하기까지 걸린 시간은 여기에 포함되지 않는다.
+## 예시 1. 배포한 뒤 부품 조회가 느려졌다
 
-> **제보할 때** 한국 시각, 요청 방식과 경로, 응답 상태, 오류 코드, `X-Request-Id`를 전달한다. 인증 토큰이나 쿠키가 포함된 요청 헤더 전체는 공유하지 않는다.
+1. **배포 시각을 맞춘다.** Jenkins에서 빌드가 성공해도 개발 서버가 이전 버전으로 응답할 수 있다. 그래프의 배포 표시는 새 슬롯으로 전환을 확정한 시점이다. 해당 시각 전후로 같은 경로의 요청량과 오류율을 비교한다.
+2. **얼마나 많은 요청이 느렸는지 본다.** 예를 들어 최근 5분의 p95가 300ms라면 약 95%가 300ms 안에 응답을 시작했다는 뜻이다. p99만 크게 늘었다면 일부 요청이 유독 느려졌을 수 있다. 요청이 적을 때는 한두 건이 결과를 크게 바꾼다.
+3. **다른 서비스도 느렸는지 본다.** 부품만 느리면 부품 컨테이너와 로그를 확인한다. 여러 서비스가 함께 느려지면 EC2의 가용 메모리, 공유 RDS의 연결 수와 지연을 먼저 확인한다. [디스크와 DB 복구 절차](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/dev-operations)에 경보 기준과 조치 순서가 있다.
 
-## 지표는 어디서 올까?
+[Gateway](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/api-gateway/src/main/java/erp/gateway/RequestTraceFilter.java)는 응답 헤더를 보내기 직전까지 시간을 잰다. p95·p99는 구간별 요청 수로 추정하므로 10초를 넘는 지연은 구분하기 어렵다. 실시간 알림은 **연결을 여는 시간**만 측정한다. 연결한 뒤 개별 알림이 도착하기까지 걸린 시간은 따로 확인한다.
 
-Grafana는 그래프를 보여 주고 Prometheus는 15초마다 측정값을 수집해 저장한다. 아래 화살표는 요청을 보내는 방향이다.
+## 예시 2. 내 요청 한 건만 503으로 실패했다
+
+브라우저 개발자 도구의 네트워크 탭에서 실패한 요청을 고른다. 응답 헤더의 `X-Request-Id` 32자리를 [요청 추적 화면](https://cog-monitor.duckdns.org/d/erp-logs)에 붙여 넣고 Enter를 누른다.
+
+`503 · GET item · 42 ms · green`이면 Gateway의 green 슬롯에서 부품 조회 경로를 선택하고 42ms 뒤 503 응답을 시작한 것이다. 요청이 부품 서비스까지 전달됐는지는 이 한 줄만으로 알 수 없다. 같은 시각의 Redis 상태와 Gateway·부품 서비스의 경고, 예외 유형을 확인한다. 두 서비스에서 서로 다른 슬롯이 실행될 수 있다.
+
+기록이 없다면 먼저 조회 범위와 **최근 2분 수집 횟수**, **수집 누락 가능성이 있는 구간**을 확인한다. [로그 수집기](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/LOGS.md)는 허용한 항목만 전송하고 처리량을 제한한다. Loki에서 최근 24시간을 검색할 수 있다.
+
+> 제보할 때는 한국 시각, 요청 방식과 경로, 응답 상태, 오류 코드, 요청 ID를 전달한다. 인증 토큰이나 쿠키가 담긴 헤더 전체는 공유하지 않는다.
+
+## 예시 3. 주문은 승인됐는데 알림이 오지 않는다
+
+[알림 Outbox와 경보](https://cog-monitor.duckdns.org/d/erp-outbox)에서 **마지막 조회 후 경과 시간**과 구매·재고의 연결 상태부터 확인한다. Outbox는 발신 서비스가 전송할 알림을 저장해 두는 테이블이다. **미연결** 또는 **조회 실패**인 경우 대기 건수를 판단할 수 없다.
+
+| 화면에 보이는 상태 | 확인할 일 |
+| --- | --- |
+| 발신 대기가 늘어난다 | 구매·재고의 발송 작업이 실행 중인지 확인한다. 재시도 중인 건도 대기에 포함된다. |
+| 재시도 또는 최종 실패가 늘어난다 | 알림 서비스의 응답과 발신 측 재시도 이력을 비교한다. 다시 보내기 전 [중복 판정 방식](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/notification-retry)을 확인한다. |
+| 인앱 전달 실패가 늘어난다 | 알림 서비스가 요청을 받은 뒤 처리한 내역을 확인한다. 과거 실패 이력이 남아 있을 수 있다. |
+
+## 어떤 도구가 무엇을 확인할까?
 
 ```mermaid
-flowchart TD
-    B["팀원 브라우저"] -->|"HTTPS"| N["Nginx · cog-monitor.duckdns.org"]
-    N --> G["Grafana · 대시보드"]
-    G -->|"저장된 지표 조회"| P["Prometheus"]
-    P -->|"내부 Nginx로 지표 요청"| A["현재 요청을 받는 Gateway"]
-    A -->|"차단 키 조회 점검"| R["Redis"]
-    P -->|"상태 점검 요청"| X["Blackbox Exporter"]
-    X -->|"공개 HTTPS 주소로 호출"| S["6개 서비스의 상태 확인 API"]
+flowchart LR
+    U["팀원"] -->|"HTTPS"| G["Grafana"]
+    G -->|"수치 조회"| P["Prometheus"]
+    G -->|"요청 ID 검색"| L["Loki"]
+    P -->|"점검"| S["Gateway · 공개 서비스 · Outbox"]
+    P -->|"자원 조회"| E["Node Exporter · cAdvisor"]
+    A["Alloy"] -->|"허용된 항목만 전달"| L
+    P -->|"경보 판정"| M["Alertmanager"]
+    M --> T["SNS 이메일"]
+    C["AWS CloudWatch"] --> B["EventBridge"]
+    B --> T
 ```
 
-- **배포로 Gateway가 바뀌면** [지표 수집용 Nginx](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/nginx-metrics.conf)가 외부 요청과 같은 슬롯 설정을 읽는다. 블루·그린 [전환이나 복구](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-rollback) 직후에도 실제 요청을 받는 쪽에서 `/actuator/prometheus`를 읽는다.
-- **직원이 접속하지 않아도** [Gateway 점검 코드](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/api-gateway/src/main/java/erp/gateway/BlocklistProbe.java)가 15초 간격으로 `EXISTS blocked:infra-check`를 실행한다. 키가 없어도 명령이 성공하면 정상이다. 실제 계정을 정지하거나 테스트 키를 쓸 필요가 없다.
-- **공개 주소 점검은** [Blackbox Exporter](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/probes.yml)가 개발 서버에서 `https://cog-erp.duckdns.org/health/{서비스명}`을 호출한다. [점검 대상](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/prometheus.yml)은 Auth, Item, Inventory, Procurement, Sales, Notification이다. 리다이렉트 없이 4초 안에 HTTP 200과 `"status":"UP"`을 함께 받아야 통과한다.
+- [Prometheus](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/prometheus.yml)는 개발 서버에서 기본 15초마다 수치를 수집한다. [내부 Nginx](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/nginx-metrics.conf)가 실제 요청을 받는 Gateway의 지표를 전달한다. [Redis 점검](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/api-gateway/src/main/java/erp/gateway/BlocklistProbe.java)은 직원이 접속하지 않아도 조회 권한을 확인한다.
+- [Blackbox Exporter](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/probes.yml)는 공개 주소로 여섯 서비스의 상태를 확인한다. 리다이렉트 없이 4초 안에 HTTP 200과 `"status":"UP"`을 함께 받아야 통과한다.
+- Node Exporter는 개발 EC2 자원을, cAdvisor는 컨테이너 자원을 확인한다. cAdvisor에 Docker 소켓을 연결하지 않는다. 컨테이너 CPU는 코어 하나를 모두 사용하면 100%이므로 여러 코어를 쓰면 100%를 넘을 수 있다.
+- [Jenkins 수집기](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/jenkins-metrics.py)는 1분마다 완료한 빌드와 서버 자원 요약을 AWS Systems Manager(SSM)에 기록한다. 빌드 로그와 실행 매개변수는 복사하지 않는다. RDS 지표는 CloudWatch에서 읽는다. 최근 변경이 모든 화면에 동시에 표시되지는 않는다.
 
-<details>
-<summary>운영자가 Prometheus에서 세 패널의 원본 값을 확인하려면</summary>
+## 경보가 왔을 때
 
-- `up{job="gateway"}`가 1이면 Prometheus가 Gateway의 지표를 읽는 데 성공했다.
-- `erp_blocklist_available`이 1이면 Gateway가 Redis 조회에 성공했다. 이 값으로 특정 직원의 정지 여부를 알 수는 없다.
-- `probe_success{job="service"}`는 서비스별 점검 결과를 보여 준다. `instance`가 서비스 이름이고 0은 점검 실패다.
+[Prometheus 경보](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/alerts.yml)는 Alertmanager를 거쳐 SNS 구독을 확인한 이메일로 전송한다. [알림 화면](https://cog-monitor.duckdns.org/d/erp-outbox)에서 현재 경보와 해제 이력을 확인한다.
 
-</details>
-
-## 경보는 언제 켜질까?
-
-Prometheus가 [네 가지 규칙](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/alerts.yml)을 15초마다 평가한다. 조건이 아래 시간 동안 유지되면 경보가 활성화된다. 운영자는 [내부 접속 절차](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/README.md)에 따라 Prometheus의 `/alerts`에서 확인한다. 외부 메신저로 자동 발송하지는 않는다.
-
-| 감지하는 상황 | 지속 시간 |
+| 대표 조건 | 경보가 켜지기까지 조건이 유지되는 시간 |
 | --- | --- |
-| Gateway 지표 수집이 실패하거나 수집 상태 자체가 사라짐 | 1분 |
-| Redis 조회 실패 또는 Gateway 수집이 정상인데 Redis 지표만 누락됨 | 45초 |
-| 특정 서비스의 상태 점검 실패 또는 점검 결과 수집 실패 | 1분 |
-| 같은 Gateway 경로 그룹에서 최근 5분간 5xx 오류 합계가 3건 이상 | 30초 |
+| Gateway 지표 수집 실패 또는 서비스 상태 확인 실패 | 1분 |
+| Redis 조회 실패 또는 Gateway 지표 중 Redis 결과만 누락 | 45초 |
+| 같은 경로 그룹에서 최근 5분간 5xx가 3건 이상 | 30초 |
+| Outbox 대기 10건 이상 또는 가장 오래된 대기가 5분 이상 | 2분 |
+| 재시도 중인 건이 있음 | 5분 |
+| 최종 발신 실패 또는 인앱 전달 실패가 있음 | 1분 |
 
-**첫 실패와 경보 발생 사이에는 시차가 있다.** [Redis 경보 테스트](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/test-rules.yml)는 시작 15초 뒤에 첫 실패를 넣었다. 45초 시점에는 실패가 30초 동안 이어져 아직 경보가 없었다. 60초 시점에 경보가 켜졌고 75초 시점에 조회가 성공하자 해제됐다.
+**개발 EC2가 멈추면 Grafana와 Prometheus도 함께 멈춘다.** 두 화면이 열리지 않으면 AWS 콘솔에서 실행 상태와 [CloudWatch 경보](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/dev-operations)를 확인한다. 예약 종료로 수집이 끊겨도 경보가 해제될 수 있다. 복구 여부는 서버가 실행 중일 때 같은 요청을 다시 보내 확인한다.
 
-## 왜 개발 서버에 함께 설치했을까?
+## 어디까지 기록이 남을까?
 
-개발 중에는 장애 직전의 요청과 배포 전후의 변화를 주로 살핀다. 별도 서버 비용을 줄이기 위해 기존 개발 EC2에 세 도구를 함께 설치했다. [컨테이너 설정](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/compose.yaml)에서 세 도구의 자원 상한을 합쳐 메모리 640 MiB, CPU 0.7코어로 제한했다. Prometheus는 지표를 최대 48시간 보관하며 저장한 데이터 블록의 합계가 목표 용량인 180 MB에 도달하면 더 일찍 정리될 수 있다. 쓰기 로그와 수집 중인 데이터에도 별도 공간이 든다.
+[개발 서버 설정](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/compose.yaml)에서 Prometheus 보존 시간을 48시간으로 정했다. 저장한 데이터 블록의 합이 450MB에 도달하면 이전 기록이 더 일찍 정리될 수 있다. 요청 로그는 [별도 설정](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/loki.yaml)으로 24시간 보관한다. 장애 시각과 요청 ID를 먼저 기록해 둔다.
 
-**개발 EC2가 멈추면 Grafana도 함께 멈춘다.** API와 대시보드가 모두 열리지 않으면 EC2 실행 상태부터 확인한다. 서버 자체의 중단을 감지하려면 외부에서 별도로 점검해야 한다.
-
-## 어떻게 설치하고 공개 범위를 정했을까?
-
-1. **수집 설정부터 확인한다.** [로컬 검사](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/ci/check-monitoring.sh)로 Compose, Prometheus 경보 규칙, 서비스 점검 설정과 Nginx 구성을 검사한다. 같은 버전의 Gateway 배포와 슬롯 전환을 먼저 끝낸다.
-2. **세 도구를 함께 띄운다.** [설치 스크립트](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/activate.sh)는 기존 데이터 볼륨을 유지한 채 모니터링 컨테이너를 다시 만든다. Grafana가 시작할 때 저장소에 정의한 [Prometheus 연결](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/provisioning/datasources/prometheus.yaml)과 [대시보드](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/provisioning/dashboards/erp.yaml)를 읽는다.
-3. **Grafana만 HTTPS로 연다.** 팀원은 대시보드에서 필요한 지표를 볼 수 있어 Prometheus의 조회 API와 수집 경로, Blackbox Exporter는 서버 내부에 뒀다. [Nginx](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/nginx-grafana.conf)가 로그인과 대시보드 요청을 Grafana에 전달한다. Grafana 전용 인증서는 [개발 API와 같은 타이머](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/certificate-renewal)로 갱신한다.
+모니터링 도메인에서는 [Nginx](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/nginx-grafana.conf)가 HTTPS 요청을 Grafana에만 전달한다. Prometheus와 Loki는 서버 내부에서 조회한다. Grafana 인증서는 [개발 API와 같은 타이머](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/certificate-renewal)로 갱신한다.
 
 ## 개발 서버에서 확인한 결과
+
+### 2026년 12월 16일 운영 지표와 배포 검증
+
+[모니터링 확대](https://github.com/Hyundai-Autoever-4th-ERP/infra/pull/64)와 [상태 검사 보완](https://github.com/Hyundai-Autoever-4th-ERP/infra/pull/65)을 개발 서버에 반영했다.
+
+| 무엇을 확인했나 | 확인 결과 |
+| --- | --- |
+| 화면과 실제 지표 | Grafana에서 대시보드 8개와 패널 52개를 불러왔다. Prometheus 수집 대상 11개가 모두 정상이었다. |
+| 응답 지연과 배포 시점 | [Gateway 배포 43번](https://cog-jenkins.duckdns.org/job/erp-dev-release/43/)에서 그린에서 블루로 전환했다. 전환 확정 시각과 7개 라우트의 p95·p99가 수집됐다. 검증 요청만으로 서비스 성능을 판단할 수는 없다. |
+| 요청 추적 | 일반 직원으로 내 정보를 조회한 뒤 응답 헤더의 요청 ID로 Loki에서 같은 요청을 찾았다. 응답은 200이었고 기록에는 토큰과 응답 본문이 없었다. |
+| 업무 기능 | 일반 직원의 내 정보, 관리자의 사용자 목록과 구매·부품·재고·판매·알림 목록이 모두 검증을 통과했다. |
+| 장애 알림 | CloudWatch 경보 9개와 EventBridge 규칙 2개를 확인했다. 모의 이벤트로 장애와 해제 규칙을 대조했다. 이번 점검에서 실제 장애 이메일을 발송하지 않았다. |
+| 발신 Outbox | 구매와 재고가 모두 **미연결**로 표시됐다. 이 화면으로 두 서비스의 적체 여부를 판단할 수 없다. 인앱 전달 실패는 점검 당시 0건이었다. |
+
+### 2026년 12월 15일 HTTPS 접속 검증
 
 2026년 12월 15일 [모니터링 구축](https://github.com/Hyundai-Autoever-4th-ERP/infra/pull/59)과 [HTTPS 적용](https://github.com/Hyundai-Autoever-4th-ERP/infra/pull/61) 후 확인한 기록이다.
 

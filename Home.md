@@ -37,6 +37,7 @@
 | 글 | 이 글에서 다루는 질문 |
 | --- | --- |
 | [Grafana와 Prometheus로 장애 찾기](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/grafana-prometheus) | 여러 API가 느려지거나 오류가 늘면 어느 패널부터 볼까? |
+| [개발 서버 디스크와 DB 복구](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/dev-operations) | 공간 부족으로 배포가 멈추거나 공유 DB에서 데이터가 사라지면 어떻게 복구할까? |
 | [블루·그린 전환과 복구](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-rollback) | 어느 버전이 응답하는지 어떻게 확인하고 언제 이전 버전으로 되돌릴까? |
 | [HTTPS 인증서 갱신](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/certificate-renewal) | 서버를 다시 켰는데도 인증서 만료일이 그대로인 이유는 뭘까? |
 

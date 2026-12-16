@@ -1,0 +1,95 @@
+# 개발 서버 디스크와 DB 복구
+
+**배포가 멈췄다면 [Jenkins의 마지막 로그](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/jenkins-deployment-recovery)부터 확인한다.** 데이터가 사라졌다면 영향을 받는 작업을 멈추고 마지막 정상 시각과 최초 이상 시각을 한국 시간으로 기록한다. 같은 작업을 다시 실행하면 원인 파악과 복구가 더 어려워질 수 있다.
+
+| 증상 | 먼저 확인할 곳 |
+| --- | --- |
+| 이미지 다운로드 전에 배포가 멈춘다 | [서버 자원](https://cog-monitor.duckdns.org/d/erp-infra)에서 개발 서버의 디스크 사용률과 남은 공간 |
+| 로그인은 되는데 사용자 목록이 열리지 않는다 | [요청 추적](https://cog-monitor.duckdns.org/d/erp-logs)과 배포 로그의 관리자 조회 검사 결과 |
+| 여러 서비스에서 DB 오류가 발생한다 | [RDS 상태](https://cog-monitor.duckdns.org/d/erp-db)에서 연결 수, 가용 메모리, 읽기·쓰기 지연 |
+| API와 Grafana가 모두 열리지 않는다 | AWS 서울 리전의 EC2 실행 상태, 예약 종료 시각, CloudWatch 경보 |
+
+## 디스크 부족으로 배포가 멈췄을 때
+
+개발 EC2(`m7i-flex.large`)에서 이미지가 쌓이면서 루트 디스크 사용률이 86%까지 올랐다. 2026년 12월 16일에 연결된 EBS 볼륨을 12GiB에서 20GiB로 늘리고 운영체제가 새 공간을 쓸 수 있게 XFS 파일시스템도 확장했다. **확장 직후 사용률은 52%**였다. 인스턴스 수와 CPU 사양은 유지했다.
+
+| 개발 서버 점검 시점 | 디스크 사용률 | 남은 공간 |
+| --- | --- | --- |
+| 확장 전 | 86% | 1.8GiB |
+| 20GiB 확장 직후 | 52% | 9.7GiB |
+| 수집기 설치와 미사용 이미지 31개 정리 후 | 48% | 약 11GiB |
+
+첫 정리 직후 같은 조건으로 다시 조회했을 때 삭제 후보는 0개였다. 블루·그린 배포 후에도 디스크 사용률은 48%였다.
+
+[디스크 경보](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/alerts.yml)는 사용률이 80% 이상 90% 미만이면 경고, 90% 이상이면 위험으로 분류한다. 해당 상태가 2분 이상 이어지면 알린다. [배포 전 검사](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/deploy/list-old-images.py)는 Docker 저장 위치에 남은 공간이 **1,536MiB 미만**이거나 새 파일을 만들 수 있는 자리(inode)가 **10,000개 미만**이면 다운로드 전에 멈춘다. 경보와 배포 차단 기준이 다르므로 두 수치를 모두 확인한다.
+
+개발 EC2에서 관리자 권한으로 아래 명령을 실행한다. 마지막 명령은 삭제 후보만 보여 준다.
+
+```sh
+cd /opt/erp
+root=$(docker info --format '{{.DockerRootDir}}')
+df -h "$root"
+df -i "$root"
+docker system df
+systemctl list-timers erp-dev-image-cleanup.timer
+journalctl -u erp-dev-image-cleanup.service -n 20 --no-pager
+. ./registry.env
+python3 ./list-old-images.py "$DEV_ECR_REGISTRY"
+```
+
+- [정리 타이머](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/deploy/erp-dev-image-cleanup.timer)는 부팅 5분 뒤부터 매시간 [정리 작업](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/deploy/erp-dev-image-cleanup.service)을 실행한다. 생성한 지 7일이 넘은 ERP 이미지 중 사용처가 없는 것만 대상으로 삼는다.
+- 실행·중지 상태의 컨테이너, 블루·그린 양쪽 슬롯, 현재와 이전 복구 이미지가 참조하는 것은 보존한다. 배포 중이거나 완료하지 못한 전환이 있으면 정리를 보류한다. 보호할 이미지가 불명확하면 해당 서비스의 정리를 건너뛴다.
+- 남은 공간이 2GiB 미만이면 로그 수집도 일시 중단된다. 정리 후에도 공간이 부족하면 어떤 디렉터리가 커졌는지 확인하고 볼륨 확장을 검토한다. 일괄 삭제로 복구용 이미지나 DB 볼륨을 지우지 않는다.
+
+여유를 확보한 뒤 `python3 ./list-old-images.py "$DEV_ECR_REGISTRY" --check-space`를 실행한다. 통과하면 기존 배포의 완료 여부를 확인하고 [배포 복구 절차](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/jenkins-deployment-recovery)에 따라 재개한다.
+
+## 로그인 성공 뒤에도 500이 발생할 때
+
+사용자 목록 조회는 로그인과 다른 데이터를 읽는다. [배포 후 업무 검사](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/deploy/check-dev-api.sh)가 어느 단계까지 통과했는지 확인한다.
+
+| 검사 | 확인하는 범위 |
+| --- | --- |
+| Auth 로그인과 `GET /api/users/me` | 로그인한 활성 계정의 정보와 일치하는지 확인한다. |
+| 관리자 `GET /api/users?page=0&size=20` | 관리자 권한으로 사용자 목록 첫 페이지의 구조를 검사한다. |
+| 부품과 알림 목록 | 목록 형태를 확인하고 결과가 있으면 부품 코드·이름·활성 여부와 알림 유형·요약·생성 시각을 검사한다. |
+
+기존 검증 계정은 첫 로그인 시 비밀번호를 바꿔야 했다. 로그인에는 성공했지만 내 정보가 `403 PASSWORD_CHANGE_REQUIRED`로 거절됐다. [전용 계정을 사용하는 변경](https://github.com/Hyundai-Autoever-4th-ERP/infra/pull/65) 후 일반 직원으로 내 정보를, 관리자로 사용자 목록을 각각 확인한다.
+
+개발 서버의 `/opt/erp/smoke-headers`에서 직원용 `auth-profile-login.json`과 관리자용 `auth-admin-login.json`을 읽는다. 두 파일은 root만 읽을 수 있다. Auth 또는 Gateway 배포 때 파일이 없거나 권한과 응답이 예상과 다르면 배포 검증이 실패한다. 팀에는 오류 시각, 응답 상태와 요청 ID만 전달하고 계정 파일은 공유하지 않는다.
+
+## EC2나 RDS 경보를 받았을 때
+
+[CloudWatch 경보](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/aws-alarms.py)는 개발 EC2가 멈춰도 AWS에서 EC2와 RDS 기본 지표를 평가한다. 경보 발생과 해제는 EventBridge를 거쳐 SNS 이메일로 전달한다. 예약 종료 시간에 지표가 사라지는 상황은 경보 조건에서 제외한다. **메일이 오지 않아도 서버가 꺼져 있을 수 있다.**
+
+| 조건 | 먼저 할 일 |
+| --- | --- |
+| 개발 또는 Jenkins EC2 상태 검사 5분 연속 실패 | EC2 콘솔에서 인스턴스와 기반 시스템 중 어느 검사가 실패했는지 확인한다. |
+| EC2 CPU 5분 평균 90% 이상 | 같은 시간의 컨테이너 CPU, Jenkins 빌드와 배포 시점을 비교한다. |
+| RDS 연결 70개 이상 또는 가용 메모리 80MiB 미만이 5분 지속 | 최근 배포로 두 슬롯이 함께 떠 있는지, 특정 서비스의 연결 수와 오래 열린 트랜잭션이 늘었는지 확인한다. |
+| RDS CPU 90% 이상 또는 남은 공간 2GiB 미만이 5분 지속 | 같은 시각의 읽기·쓰기 지연과 대량 변경 작업을 확인한다. |
+
+공유 RDS에서 확인한 `max_connections`는 **79개**다. 연결 수가 한도에 가까워지기 전에 조사할 시간을 확보하려고 경보 기준을 70개로 잡았다. 관리용 연결도 필요하므로 남은 자리를 서비스가 전부 쓸 수 있다고 가정하지 않는다.
+
+## 데이터 변경 전 백업과 사고 후 복구
+
+**2026년 12월 16일 기준** 수동 스냅샷을 새 비공개 DB로 복원한 뒤 기존 서비스의 연결 주소를 그대로 둔 채 읽기 전용으로 확인했다. 재고 7개, 구매 3개, 알림 3개 테이블을 조회했고 재고 801건, 이동 이력 755건, 창고 85건을 읽었다. 검증용 DB는 삭제했고 수동 스냅샷은 보존했다.
+
+자동 백업 보존 기간을 0일에서 3일로 바꾸는 작업은 같은 날 **20시 10분(KST)에 실행하도록 예약**했다. [보존 기간을 0일에서 변경할 때 DB 중단이 발생](https://docs.aws.amazon.com/ko_kr/AmazonRDS/latest/UserGuide/USER_WorkingWithAutomatedBackups.BackupRetention.html)하므로 작업 시간대를 분리했다. 예약만으로 복원 가능 여부를 판단하지 않는다.
+
+### 스키마 변경 전
+
+1. 서울 리전 RDS 콘솔에서 공유 개발 DB와 변경할 서비스·테이블을 대조한다. 대량 수정이나 테이블 삭제도 같은 절차를 따른다.
+2. 수동 스냅샷을 만들고 변경 건, 기준 시각, 스냅샷 식별자를 기록한다. 상태가 `available`로 바뀐 뒤 변경한다.
+3. 변경 후 대상 테이블의 행 수와 주요 데이터, 관련 API 응답을 확인한다. 자동 백업이 활성화됐는지는 보존 기간 **3일**, 완료된 자동 스냅샷, **최근 복원 가능 시각**을 각각 확인한다.
+
+### 손실이 의심될 때
+
+1. 담당자와 추가 쓰기를 멈추고 잘못된 변경 직전 시각을 정한다. 현재 상태도 별도 스냅샷으로 보존한다.
+2. 자동 백업의 복원 가능 범위 안이면 [특정 시점 복원](https://docs.aws.amazon.com/ko_kr/AmazonRDS/latest/UserGuide/USER_PIT.html)을 선택한다. 범위 밖이거나 자동 백업이 준비되지 않았으면 사고 전 [수동 스냅샷으로 복원](https://docs.aws.amazon.com/ko_kr/AmazonRDS/latest/UserGuide/USER_RestoreFromSnapshot.html)한다.
+3. 복원 대상은 **새 임시 DB 인스턴스**다. 외부 공개를 끄고 VPC·서브넷과 보안 그룹을 확인한다. 공유 DB의 여러 서비스가 함께 복제되므로 기존 애플리케이션 연결 주소는 유지한다.
+4. 임시 DB에서 읽기 전용으로 대상 테이블, 행 수와 주요 키를 대조한다. 도메인 담당자와 누락분과 사고 이후의 정상 변경분을 구별한 뒤 필요한 데이터만 복구한다.
+5. 해당 API와 연관된 서비스까지 다시 확인한다. 복원 기준 시각, 실제 복구 범위와 소요 시간을 기록하고 검증이 끝난 임시 인스턴스를 정리한다.
+
+[백업 점검기](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/cloud-metrics.py)는 자동 백업이 꺼져 있거나 완료한 자동 스냅샷이 없을 때, 최신 스냅샷이 30시간을 넘겼을 때, 최근 복원 가능 시각이 없거나 1시간 넘게 뒤처졌을 때 경보 지표를 보낸다. 이 점검은 개발 서버에서 실행한다. 최초 설정일인 12월 16일에는 20시 45분(KST)부터 점검한다. DB가 실행 가능 상태가 아니거나 개발 서버를 켠 뒤 첫 1시간에는 점검을 건너뛰므로 RDS 콘솔에서도 확인한다.
+
+[Grafana와 Prometheus로 장애 찾기](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/grafana-prometheus) · [블루·그린 전환과 복구](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-rollback)
