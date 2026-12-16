@@ -59,7 +59,11 @@ python3 ./list-old-images.py "$DEV_ECR_REGISTRY"
 
 ## EC2나 RDS 경보를 받았을 때
 
-[CloudWatch 경보](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/aws-alarms.py)는 개발 EC2가 멈춰도 AWS에서 EC2와 RDS 기본 지표를 평가한다. 경보 발생과 해제는 EventBridge를 거쳐 SNS 이메일로 전달한다. 예약 종료 시간에 지표가 사라지는 상황은 경보 조건에서 제외한다. **메일이 오지 않아도 서버가 꺼져 있을 수 있다.**
+개발 EC2가 멈추면 그 안의 Grafana도 열리지 않는다. 이때는 AWS 서울 리전의 EC2 상태와 [외부 감시](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/external-watch.py)를 먼저 확인한다.
+
+- **서버가 예정보다 일찍 꺼졌다.** 매분 AWS Lambda가 개발·Jenkins 서버를 각각 확인한다. 실제 기동을 확인한 서버가 중지되면 메일을 보낸다. 한국 시간 21시에 그날의 감시 상태를 초기화하므로 예정된 종료 때는 장애 알림을 보내지 않는다. 아침에 기동 자체가 없었던 경우에는 전날의 정상 종료와 구분할 수 없다.
+- **EC2는 실행 중인데 화면이 안 열린다.** 기동 후 5분부터 ERP의 Swagger 화면과 Grafana·Jenkins의 로그인 화면을 확인한다. 인증서, HTTP 200, 화면별 본문 표시 중 하나라도 두 번 연속 실패하면 메일을 보낸다. 이후 성공하면 복구를 알린다.
+- **감시 자체가 멈춘 것 같다.** 외부 점검 완료 신호가 5분간 없으면 [CloudWatch 경보](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/aws-alarms.py) 중 `ERPDev-ExternalWatch`가 작동한다. Lambda 최근 실행 기록과 EventBridge 실행 일정을 확인한다. 외부 점검도 같은 SNS 메일 경로를 사용하므로 메일 전달 장애가 의심되면 SNS의 실패 건수도 확인한다.
 
 | 조건 | 먼저 할 일 |
 | --- | --- |
@@ -69,6 +73,8 @@ python3 ./list-old-images.py "$DEV_ECR_REGISTRY"
 | RDS CPU 90% 이상 또는 남은 공간 2GiB 미만이 5분 지속 | 같은 시각의 읽기·쓰기 지연과 대량 변경 작업을 확인한다. |
 
 공유 RDS에서 확인한 `max_connections`는 **79개**다. 연결 수가 한도에 가까워지기 전에 조사할 시간을 확보하려고 경보 기준을 70개로 잡았다. 관리용 연결도 필요하므로 남은 자리를 서비스가 전부 쓸 수 있다고 가정하지 않는다.
+
+[DB 유휴 연결을 60개에서 12개로 줄인 실험](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/db-pool-comparison)에서 서비스별 실측값, 배포 중 연결 상한과 지연 비교를 확인한다.
 
 ## 데이터 변경 전 백업과 사고 후 복구
 
@@ -90,6 +96,32 @@ python3 ./list-old-images.py "$DEV_ECR_REGISTRY"
 4. 임시 DB에서 읽기 전용으로 대상 테이블, 행 수와 주요 키를 대조한다. 도메인 담당자와 누락분과 사고 이후의 정상 변경분을 구별한 뒤 필요한 데이터만 복구한다.
 5. 해당 API와 연관된 서비스까지 다시 확인한다. 복원 기준 시각, 실제 복구 범위와 소요 시간을 기록하고 검증이 끝난 임시 인스턴스를 정리한다.
 
-[백업 점검기](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/cloud-metrics.py)는 자동 백업이 꺼져 있거나 완료한 자동 스냅샷이 없을 때, 최신 스냅샷이 30시간을 넘겼을 때, 최근 복원 가능 시각이 없거나 1시간 넘게 뒤처졌을 때 경보 지표를 보낸다. 이 점검은 개발 서버에서 실행한다. 최초 설정일인 12월 16일에는 20시 45분(KST)부터 점검한다. DB가 실행 가능 상태가 아니거나 개발 서버를 켠 뒤 첫 1시간에는 점검을 건너뛰므로 RDS 콘솔에서도 확인한다.
+### 자동 백업과 실제 복원 검증
+
+[외부 백업 점검기](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/external-watch.py)는 개발 EC2와 독립적으로 실행한다. 2026년 12월 16일 **20시 45분부터** 최초 판정을 시도한다. 시각은 모두 한국 시간이다.
+
+| [RDS 화면](https://cog-monitor.duckdns.org/d/erp-db)의 표시 | 해석과 다음 조치 |
+| --- | --- |
+| 적용 대기 | 첫 판정 시각 전이다. 오늘 예약이 실행됐는지 RDS에서 보존 기간을 먼저 확인한다. |
+| 미검증 또는 측정 전 | DB가 중지 중이거나 기동 유예 중일 수 있다. 외부 감시 실행 시각과 마지막 실제 검사 시각을 따로 본다. |
+| 정상 | 보존 기간 3일, 완료한 자동 스냅샷 30시간 이내, 최신 복원 가능 시각 1시간 이내를 모두 만족한다. |
+| 백업 기준 미달 또는 조회 오류 | RDS 이벤트, 스냅샷 완료 여부와 Lambda 오류를 확인한다. 검사를 건너뛴 동안에는 CloudWatch가 직전 경보 상태를 유지할 수 있다. |
+
+[월간 복원 검증](https://github.com/Hyundai-Autoever-4th-ERP/infra/pull/68)은 **2027년 1월부터** 한 달에 한 번 실행한다. 10시부터 17시 전까지 개발 EC2가 SSM에 연결되고 공유 DB가 사용 가능하며 30시간 이내의 암호화된 자동 스냅샷이 있을 때 시작한다. 조건이 충족되지 않으면 다음 점검을 기다린다. 한 달 동안 조건이 맞지 않으면 해당 월 검증이 빠질 수 있다.
+
+1. `erp-dev-restore-YYYYMM` 이름의 비공개 임시 DB에 복원한다. 원본 DB의 연결 주소와 서비스 설정은 유지한다.
+2. 전용 SSM 명령이 복원 DB 식별자와 소유 태그를 확인한다. 6개 서비스의 DB에서 각 계정으로 읽을 수 있는 테이블 하나씩을 조회한다. 이 검사는 접근 가능 여부를 확인하며 전체 데이터 일치 여부는 별도 검증이 필요하다.
+3. 성공하거나 실패하면 이번 실행이 만든 임시 DB를 삭제하고 실제 삭제를 확인한 뒤 결과를 알린다. 5분마다 진행 상태를 확인하며 별도 정리 일정도 15분마다 실행한다.
+4. 실패 메일을 받으면 SSM의 `/erp/monitoring/restore-drill`에서 월과 단계, 명령 ID를 확인한다. 삭제가 지연되면 RDS 이벤트를 본다. 이름이 같아도 실행 ID와 소유 태그가 맞지 않으면 삭제를 보류한다.
+
+## 사용료가 늘면
+
+[예산 설정](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/cost-budget.py)은 AWS 계정 전체에서 크레딧을 빼기 전 월 사용료를 집계한다. 월 80달러 예산의 80%인 64달러와 100%인 80달러를 각각 **초과**하면 AWS Budgets가 이메일을 보낸다. 자동 중지는 없다. 기존 실청구 알림도 유지한다.
+
+12월 1~15일 추정 사용료는 36.96달러였다. 같은 금액의 크레딧을 적용해 실청구액은 반올림하면 0달러였다. 알림이 오면 Cost Explorer에서 기간을 맞춘 뒤 서비스별로 묶어 사용료가 늘어난 항목을 찾는다.
+
+**태그가 없는 이미지도 배포에 필요할 수 있다.** 12월 16일 ECR 7개 저장소의 이미지 60개를 확인했다. 무태그 2개는 태그가 있는 Gateway 이미지가 참조하는 실행 이미지와 빌드 증명 파일이었다. 둘 다 보존했다.
+
+[정리 후보 조회](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/deploy/ecr-retention.py)는 최근 31일 동안 올리거나 가져온 이미지, 현재 배포, 양쪽 슬롯, 복구용 이미지, 서버 캐시와 다른 이미지의 참조를 확인한다. 보호 목록을 확정할 수 없으면 해당 서비스는 건너뛴다. 이 조회는 [개발 서버 디스크 자동 정리](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/deploy/list-old-images.py)와 별개이며 ECR에서 자동 삭제하지 않는다. [AWS의 이미지 삭제 동작](https://docs.aws.amazon.com/cli/latest/reference/ecr/batch-delete-image.html)상 식별자로 지우면 조회 이후에 추가된 태그도 함께 사라질 수 있다.
 
 [Grafana와 Prometheus로 장애 찾기](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/grafana-prometheus) · [블루·그린 전환과 복구](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-rollback)

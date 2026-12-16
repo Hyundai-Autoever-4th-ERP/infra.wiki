@@ -22,6 +22,8 @@
 
 | 이런 일이 생겼다면 | Grafana에서 먼저 볼 곳 | 무엇을 확인할까? |
 | --- | --- | --- |
+| 로그인은 되는데 사용자 목록이 열리지 않는다 | [업무 API 최근 점검](https://cog-monitor.duckdns.org/d/erp-api) | 관리자 로그인과 사용자 목록 중 어느 단계가 실패했는지 본다. |
+| Grafana까지 열리지 않는다 | [서버 외부의 감시와 복구 순서](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/dev-operations) | AWS에서 예정된 종료, EC2 상태, 외부 감시 실행 시각을 확인한다. |
 | 여러 서비스가 동시에 실패한다 | [개발 서버](https://cog-monitor.duckdns.org/d/erp-dev) | 위의 세 패널로 공통 경로와 개별 서비스를 구분한다. |
 | 특정 요청만 늦게 돌아온다 | [API 응답 성능](https://cog-monitor.duckdns.org/d/erp-api) | 같은 경로의 요청량, 상태 코드와 p95·p99를 함께 본다. |
 | 한 건의 실패 원인을 좁히고 싶다 | [요청 추적과 서비스 로그](https://cog-monitor.duckdns.org/d/erp-logs) | 응답의 요청 ID로 Gateway 기록을 찾고 같은 시각의 서비스 오류를 확인한다. |
@@ -73,6 +75,9 @@ flowchart LR
     M --> T["SNS 이메일"]
     C["AWS CloudWatch"] --> B["EventBridge"]
     B --> T
+    W["개발 서버 외부의 AWS Lambda"] -->|"HTTPS와 EC2 상태"| H["ERP · Grafana · Jenkins"]
+    W -->|"백업 상태와 점검 완료 신호"| C
+    W -->|"장애와 복구"| T
 ```
 
 - [Prometheus](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/prometheus.yml)는 개발 서버에서 기본 15초마다 수치를 수집한다. [내부 Nginx](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/nginx-metrics.conf)가 실제 요청을 받는 Gateway의 지표를 전달한다. [Redis 점검](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/api-gateway/src/main/java/erp/gateway/BlocklistProbe.java)은 직원이 접속하지 않아도 조회 권한을 확인한다.
@@ -80,12 +85,29 @@ flowchart LR
 - Node Exporter는 개발 EC2 자원을, cAdvisor는 컨테이너 자원을 확인한다. cAdvisor에 Docker 소켓을 연결하지 않는다. 컨테이너 CPU는 코어 하나를 모두 사용하면 100%이므로 여러 코어를 쓰면 100%를 넘을 수 있다.
 - [Jenkins 수집기](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/jenkins-metrics.py)는 1분마다 완료한 빌드와 서버 자원 요약을 AWS Systems Manager(SSM)에 기록한다. 빌드 로그와 실행 매개변수는 복사하지 않는다. RDS 지표는 CloudWatch에서 읽는다. 최근 변경이 모든 화면에 동시에 표시되지는 않는다.
 
+## 로그인은 되는데 사용자 목록만 안 열린다면
+
+[API 성능](https://cog-monitor.duckdns.org/d/erp-api)에서 **마지막 업무 점검** 시각을 먼저 본다. [업무 점검기](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/business-probe.py)는 10분마다 전용 계정 두 개로 로그인하고 실제 데이터를 조회한다. 배포가 진행 중이면 점검을 한 번 건너뛸 수 있다.
+
+| 화면에 표시되는 항목 | 확인하는 동작 |
+| --- | --- |
+| `profile_login` → `profile` | 일반 직원의 로그인과 내 정보 조회. 로그인한 사번, 역할과 계정 상태까지 확인한다. |
+| `admin_login` → `users` | 관리자로 로그인하고 사용자 20명씩 보는 첫 페이지의 응답 구조를 확인한다. |
+| `item` · `notification` | 부품과 알림 목록의 첫 페이지, 항목과 페이지 정보가 맞는지 확인한다. |
+
+관리자 로그인은 성공했는데 `users`만 실패했다면 사용자 목록의 응답과 같은 시각의 Auth 로그를 먼저 비교한다. 두 항목이 모두 보이지 않으면 마지막 점검 시각을 확인한다. 자격 증명이 거부되면 계정 잠금을 피하기 위해 자동 로그인을 보류한다. 이때 후속 조회가 생략되므로 결과가 없는 항목을 성공으로 해석하지 않는다.
+
 ## 경보가 왔을 때
 
 [Prometheus 경보](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/alerts.yml)는 Alertmanager를 거쳐 SNS 구독을 확인한 이메일로 전송한다. [알림 화면](https://cog-monitor.duckdns.org/d/erp-outbox)에서 현재 경보와 해제 이력을 확인한다.
 
 | 대표 조건 | 경보가 켜지기까지 조건이 유지되는 시간 |
 | --- | --- |
+| 업무 API 점검 실패 | 같은 항목 2회 연속. 정상 주기라면 발생 후 약 10~20분 |
+| 업무 점검 결과가 25분 넘게 갱신되지 않음 | 2분 |
+| 경로별 최근 5분 100건 이상에서 p95가 1초 또는 p99가 2.5초 초과 | 3분 |
+| Redis 메모리 또는 연결 사용률 80% 이상 | 5분 |
+| Redis 연결 거부, 메모리 부족 오류, 키 강제 제거 증가 | 최근 5분 내 증가 확인 |
 | Gateway 지표 수집 실패 또는 서비스 상태 확인 실패 | 1분 |
 | Redis 조회 실패 또는 Gateway 지표 중 Redis 결과만 누락 | 45초 |
 | 같은 경로 그룹에서 최근 5분간 5xx가 3건 이상 | 30초 |
@@ -95,6 +117,14 @@ flowchart LR
 
 **개발 EC2가 멈추면 Grafana와 Prometheus도 함께 멈춘다.** 두 화면이 열리지 않으면 AWS 콘솔에서 실행 상태와 [CloudWatch 경보](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/dev-operations)를 확인한다. 예약 종료로 수집이 끊겨도 경보가 해제될 수 있다. 복구 여부는 서버가 실행 중일 때 같은 요청을 다시 보내 확인한다.
 
+### 모니터링도 정상인지 확인한다
+
+- [서버 자원](https://cog-monitor.duckdns.org/d/erp-infra)에서 외부 HTTPS와 인증서 남은 기간을 확인한다. 만료 14일 이하부터 갱신 일정을 살피고, 7일 이하이거나 HTTPS 검사가 실패하면 [인증서 갱신 절차](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/certificate-renewal)를 확인한다.
+- Jenkins가 실행 중인데 지표가 사라지면 Jenkins의 게시 타이머와 개발 서버의 수집 타이머를 각각 확인한다. 마지막으로 관측한 디스크 사용량은 현재 값과 다를 수 있다.
+- Loki에서 로그를 찾지 못하면 **마지막 로그 점검 이후**와 Alloy 상태를 본다. 평소 요청이 적어도 수집기가 남기는 점검 기록은 계속 도착해야 한다.
+- [컨테이너](https://cog-monitor.duckdns.org/d/erp-containers)에서 자동 재시작과 메모리 부족 종료를 나눠 본다. 배포로 교체된 새 컨테이너는 같은 컨테이너의 반복 재시작으로 세지 않는다.
+- 알림이 오지 않으면 **장애 메일 전달 실패**와 SNS 콘솔을 확인한다. Alertmanager가 SNS에 보내지 못한 경우와 SNS가 수신처에 전달하지 못한 경우를 구분한다. 같은 메일 경로에 장애가 있으면 그 사실을 알리는 메일도 받을 수 없다.
+
 ## 어디까지 기록이 남을까?
 
 [개발 서버 설정](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/compose.yaml)에서 Prometheus 보존 시간을 48시간으로 정했다. 저장한 데이터 블록의 합이 450MB에 도달하면 이전 기록이 더 일찍 정리될 수 있다. 요청 로그는 [별도 설정](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/loki.yaml)으로 24시간 보관한다. 장애 시각과 요청 ID를 먼저 기록해 둔다.
@@ -103,7 +133,20 @@ flowchart LR
 
 ## 개발 서버에서 확인한 결과
 
-### 2026년 12월 16일 운영 지표와 배포 검증
+### 2026년 12월 16일 외부 감시와 업무 점검 추가 후
+
+| 확인 범위 | 개발 환경에서 본 결과 |
+| --- | --- |
+| 화면과 지표 | Grafana 8개 대시보드 72개 패널, Prometheus 수집 대상 11개 정상. 기록 규칙과 경보 규칙을 합쳐 39개다. |
+| 업무 API | 전용 계정 2개 로그인과 조회 4개가 모두 성공했다. |
+| 모니터링 자체 점검 | Loki, Alloy, Alertmanager, SNS 통계, Docker 5개 점검과 공개 주소 3곳의 TLS 검사를 통과했다. |
+| 서버 외부 | AWS Lambda가 ERP·Grafana·Jenkins 접속을 확인했다. CloudWatch 경보는 10개다. |
+| 메일 | 훈련용 장애와 복구 메일을 한 번씩 보냈다. SNS에서 전달 성공 2건을 확인했다. 실제 서버를 중단하거나 수신자의 받은편지함을 열지는 않았다. |
+| Redis | 점검 순간 메모리 사용률은 약 0.94%, 점검용 연결을 포함해 연결 4개였다. 시각에 따라 달라질 수 있다. |
+
+[서비스별 DB 연결 실험](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/db-pool-comparison) · [자동 백업과 월간 복원 검증](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/dev-operations) · [외부 감시 코드](https://github.com/Hyundai-Autoever-4th-ERP/infra/pull/67) · [업무 점검과 경보 코드](https://github.com/Hyundai-Autoever-4th-ERP/infra/pull/69)
+
+### 2026년 12월 16일 외부 감시 추가 전의 배포 검증
 
 [모니터링 확대](https://github.com/Hyundai-Autoever-4th-ERP/infra/pull/64)와 [상태 검사 보완](https://github.com/Hyundai-Autoever-4th-ERP/infra/pull/65)을 개발 서버에 반영했다.
 

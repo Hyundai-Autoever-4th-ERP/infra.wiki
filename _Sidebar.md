@@ -25,6 +25,7 @@
 **모니터링과 배포**
 
 - [Grafana와 Prometheus로 장애 찾기](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/grafana-prometheus)
+- [DB 유휴 연결을 60개에서 12개로 줄인 실험](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/db-pool-comparison)
 - [개발 서버 디스크와 DB 복구](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/dev-operations)
 - [블루·그린 전환과 복구](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-rollback)
 - [HTTPS 인증서 갱신](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/certificate-renewal)
