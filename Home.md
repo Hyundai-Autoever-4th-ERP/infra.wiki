@@ -16,10 +16,10 @@
 
 ## 업무 시나리오 테스트
 
-| 글 | 이 글에서 다루는 질문 |
-| --- | --- |
-| [통합·인수 테스트 결과](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/integration-acceptance-test) | 부품 10개를 입고하고 지점이 3개를 주문했을 때 재고와 알림을 어떻게 확인했을까? |
-| [업무 시나리오 부하 테스트 계획](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/business-load-test-plan) | 20개 지점이 같은 부품을 동시에 주문하면 어떻게 검증할까? 250명이 접속할 때는 무엇을 측정할까? |
+| 문서 | 진행 상태 | 주요 내용 |
+|---|---|---|
+| [통합·인수 테스트 결과](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/integration-acceptance-test) | 개발 서버 검증 완료 | 구매·판매 처리 순서, 단계별 재고, 예외 응답, 알림 8종의 예상·실제 수신 건수 |
+| [업무 시나리오 부하 테스트 계획](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/business-load-test-plan) | 실행 전 | 전용 환경 구성안, 동시 승인·중복 요청, 250명 부하 단계, 통과·중단 기준 |
 
 ## 인증과 계정 정지
 
