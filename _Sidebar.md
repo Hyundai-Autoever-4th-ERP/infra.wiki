@@ -8,6 +8,11 @@
 2. [부품 조회와 배포 흐름](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/infrastructure-walkthrough)
 3. [계정 정지 후 내 정보 조회](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gateway-suspended-account)
 
+**업무 시나리오 테스트**
+
+- [통합·인수 테스트 결과](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/integration-acceptance-test)
+- [업무 시나리오 부하 테스트 계획](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/business-load-test-plan)
+
 **인증과 계정 정지**
 
 - [부품 API의 401과 403](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/item-auth-token)

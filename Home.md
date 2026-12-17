@@ -14,6 +14,13 @@
 2. **[부품 조회와 배포 흐름](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/infrastructure-walkthrough)** — 같은 주소로 들어오는 요청을 새 버전으로 넘기는 과정을 따라간다.
 3. **[계정 정지 후 내 정보 조회](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gateway-suspended-account)** — 계정을 정지해도 내 정보가 계속 보였던 이유를 살펴본다.
 
+## 업무 시나리오 테스트
+
+| 글 | 이 글에서 다루는 질문 |
+| --- | --- |
+| [통합·인수 테스트 결과](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/integration-acceptance-test) | 부품 10개를 입고하고 지점이 3개를 주문했을 때 재고와 알림을 어떻게 확인했을까? |
+| [업무 시나리오 부하 테스트 계획](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/business-load-test-plan) | 20개 지점이 같은 부품을 동시에 주문하면 어떻게 검증할까? 250명이 접속할 때는 무엇을 측정할까? |
+
 ## 인증과 계정 정지
 
 | 글 | 이 글에서 다루는 질문 |
