@@ -145,12 +145,13 @@
 | 확정·입고 | 관리자가 `POST /purchase-orders/{poNumber}/confirm` 후 본사 직원이 `POST /purchase-orders/{poNumber}/receive` |
 | 안전재고 설정 | `PUT /inventory/stocks/safety-stock`에서 본사 창고에 8개 설정 |
 | 지점 주문 | `POST /sales-orders`에서 받은 `soNumber` 저장. 승인 전과 읽음 처리 전에 각각 `GET /notifications/stream` 연결 |
-| 판매 주문 상세 | `GET /sales-orders/{soNumber}`로 현재 상태 확인. 출고·수령 직전에 각각 최신 `version` 조회 |
+| 판매 주문 상세 | `GET /sales-orders/{soNumber}`로 현재 상태 확인. 출고·수령·취소 직전에 각각 최신 `version` 조회 |
 | 승인·출고·수령 | `POST /sales-orders/{soNumber}/approve` → `POST /sales-orders/{soNumber}/ship` → `POST /sales-orders/{soNumber}/receive` |
 | 반려·취소 | 별도 주문으로 본사에서 `POST /sales-orders/{soNumber}/reject`, 지점에서 `POST /sales-orders/{soNumber}/cancel` |
 | 단계별 수량 대조 | `GET /inventory/items/stocks?sku={sku}`와 `GET /inventory/movements?sku={sku}&referenceNo={번호}` 비교 |
 | 알림 확인 | `GET /notifications` → `PATCH /notifications/{id}/read` → `GET /notifications?read=false` |
 
+- **반려·취소** 모두 사유(`reason`)를 200자 이내로 입력한다. 비워 두거나 공백만 입력할 수 없다. 취소할 때는 주문 상세에서 조회한 최신 `version`도 함께 보낸다.
 - **중복 입고**는 완료한 발주를 다시 조회해 최신 `version`으로 요청했다. **출고·수령 재전송**은 직전에 성공한 요청 본문을 그대로 사용했다.
 - **배송 누락**은 `receivedQuantity`를 2로 두고 `discrepancyReason`을 생략했다. 400 응답 후 주문 상세와 지점 재고를 다시 조회하고, 사유에 `MISSING`을 넣어 수령을 재요청했다.
 
