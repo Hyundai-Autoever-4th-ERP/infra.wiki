@@ -7,8 +7,8 @@
 | 증상 | 첫 확인 | 자세한 절차 |
 | --- | --- | --- |
 | API가 느리거나 오류가 늘었다 | [Grafana](https://cog-monitor.duckdns.org/d/erp-dev)에서 발생 시각을 맞추고 Gateway 지표 수집, Redis 조회, 서비스 상태를 차례로 본다. | [대시보드 읽는 법과 경보 기준](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/grafana-prometheus) |
-| 주문이 승인됐는데 알림이 오지 않는다 | 판매 Outbox에서 주문번호로 전송 상태를 찾는다. 전송이 끝났다면 수신자 사번으로 알림함을 확인한다. | [판매 전송 상태](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/grafana-prometheus) · [재시도와 중복 판정](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/notification-retry) |
-| 공유 DB에서 데이터가 사라진 것 같다 | 담당자와 해당 데이터의 추가 변경을 멈추고 마지막 정상 시각과 영향받은 테이블을 기록한다. | [백업 확인과 복구 순서](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/dev-operations) |
+| 주문이 승인됐는데 알림이 오지 않는다 | 판매 Outbox에서 주문번호와 이벤트 유형(`SO_APPROVED`)으로 승인 기록을 찾는다. `SENT`라면 이벤트 ID와 수신자 사번으로 알림함을 확인한다. | [판매 전송 상태](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/grafana-prometheus#예시-3-주문은-승인됐는데-알림이-오지-않는다) · [재시도와 중복 판정](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/notification-retry) |
+| 공유 DB에서 데이터가 사라진 것 같다 | 담당자와 해당 데이터의 추가 변경을 멈추고 마지막 정상 시각과 영향받은 테이블을 기록한다. | [백업 확인과 복구 순서](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/dev-operations#손실이-의심될-때) |
 | 브라우저에 인증서 경고가 뜬다 | 개발 API·Grafana·Jenkins 중 어느 주소에서 경고가 뜨는지 보고 인증서의 도메인과 만료일을 확인한다. | [서버별 인증서 점검](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/certificate-renewal) |
 | Swagger는 열리는데 부품 조회가 거절된다 | 로그인 후 부품 목록을 조회하고 응답의 상태 숫자와 오류 코드를 함께 본다. | [401·403 구분](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/item-auth-token) · [503 원인 확인](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gateway-redis-health) |
 | 빌드가 대기 중이다 | Jenkins에서 빌드 노드가 오프라인인지, 디스크 경고가 있는지 확인한다. | [디스크 사용량과 자동 정리](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/jenkins-disk) |
