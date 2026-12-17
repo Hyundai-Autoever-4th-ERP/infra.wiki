@@ -19,10 +19,14 @@
 
 테스트는 첫 세 요청을 다룬다. 같은 내용을 두 번 접수한 뒤 미읽음 알림과 인앱 전달 기록을 각각 세어 둘 다 한 건인지 확인하고, 주문만 바꾸면 충돌하는지 검사한다. [재전송 테스트](https://github.com/Hyundai-Autoever-4th-ERP/erp-notification/blob/f52f459316f07b2d3bb26f20df674727d4981c1a/src/test/java/erp/notification/NotificationServiceTest.java#L30-L41)
 
-## 응답을 받지 못했다면
+## 전송이 실패하면 어떻게 처리할까?
 
-- **시간 초과** — 이벤트 ID와 수신자, 발생 시각을 포함해 첫 요청을 그대로 다시 보낸다. 새 ID를 만들면 별도 알림이 생길 수 있다.
-- **409 `EVENT_CONFLICT`** — 재시도를 멈추고 처음 보낸 주문 번호와 발생 시각 등을 대조한다. 예시의 세 번째 요청은 같은 ID로 다른 주문을 가리켜 충돌했다.
+[전송기](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/outbox/relay.py#L96-L118)는 시간 초과와 HTTP 409 모두 `RETRY`로 기록한다. 첫 실패 후 2초부터 최대 5분까지 대기 시간을 늘린다. 총 10번째 시도도 실패하면 `FAILED`로 바꾸고 자동 전송을 멈춘다.
+
+[발신 서비스의 Outbox](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/outbox/README.md)에서 시도 횟수(`attempt_count`)와 마지막 오류(`last_error`)를 먼저 확인한다.
+
+- **시간 초과** — 이미 도착했을 수 있다. 자동 재시도 중에는 따로 보내지 않는다. 수동으로 복구할 때도 이벤트 ID, 수신자 사번, 발생 시각을 포함한 원래 요청을 유지한다.
+- **409 `EVENT_CONFLICT`** — 수동 재전송은 보류한다. 같은 이벤트 ID와 수신자 사번으로 처음 보낸 요청의 주문번호, 이벤트 유형, 발생 시각을 대조한다. 새 ID로 보내면 알림이 중복될 수 있다.
 
 ---
 

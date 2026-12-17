@@ -48,14 +48,17 @@ Auth는 계정 상태를 자기 DB에 저장한다. 이미 로그인한 직원�
 
 판매 요청서에 품번 두 개를 넣으면 판매 서비스(Sales)가 Item에 두 품번을 한꺼번에 조회한다. 이때는 외부 Gateway를 거치지 않는다. Sales가 내부 주소 `erp-item:8082`로 요청하면 내부 Nginx가 현재 요청을 받는 Item으로 연결한다.
 
-아래 실선은 Sales가 실제로 쓰는 조회 경로다. 점선은 구매 서비스가 알림을 보낼 때 사용할 수 있도록 열어 둔 연결이다.
+판매는 부품 조회 결과를 기다린다. 주문 승인 알림은 별도로 처리한다. 판매 DB에 전송할 이벤트를 기록하면 판매 전송기가 이를 읽어 알림 서비스로 보낸다. 구매와 재고도 각자 DB와 [전송기](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/outbox/README.md)를 사용한다.
 
 ```mermaid
 flowchart LR
     sales["Sales · 판매"] -->|품번 두 개 조회| router["내부 Nginx"]
     router -->|부품 조회망| item["Item · 부품"]
-    buyer["Procurement · 구매"] -.->|알림 전송 가능| router
-    router -.->|발신자별 알림망| notify["Notification · 알림"]
+    sales -.->|주문 승인| queue["서비스별 DB · Outbox"]
+    others["구매 · 재고"] -.->|발주 확정 · 재고 부족 등| queue
+    queue -.-> relay["서비스별 전송기"]
+    relay -.->|발신자별 알림망| router
+    router -.->|이벤트 전달| notify["Notification · 알림"]
 ```
 
 **어떤 서비스끼리 연결할 수 있을까?** 아래 표는 [개발 서버 네트워크 설정](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/compose.blue-green.yaml)에서 허용한 연결 범위다. 자기 자신과 외부 요청을 중계하는 Gateway는 뺐다. API가 배포됐는지, 호출 권한이 있는지는 별도로 확인한다.
@@ -67,7 +70,7 @@ flowchart LR
 | Procurement | `erp-procurement:8084` | 공통망의 Auth · Inventory · Sales |
 | Sales | `erp-sales:8085` | 공통망의 Auth · Inventory · Procurement |
 | Item | `erp-item:8082` | Sales · Procurement · Inventory |
-| Notification | `erp-notification:8086` | Procurement · Inventory |
+| Notification | `erp-notification:8086` | Sales · Procurement · Inventory |
 
 예를 들어 구매 서비스가 재고 API를 호출할 때 기본 주소는 `http://erp-inventory:8083`이다. 내부 알림을 보낼 때는 발신 서비스용 토큰이 필요하다. Notification이 발신 서비스와 토큰의 주체가 일치하는지, 전송 권한이 있는지 검사한다.
 

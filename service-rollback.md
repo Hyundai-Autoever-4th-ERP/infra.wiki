@@ -1,6 +1,6 @@
 # 새 슬롯으로 언제 전환하고, 언제 되돌릴까?
 
-부품 서비스를 배포하는 동안에도 직원은 `GET /api/v1/items`로 부품 목록을 조회한다. 기존 버전이 이 요청을 처리하는 동안 새 버전은 어디서 시험할까?
+부품 서비스를 배포하는 동안에도 직원은 `GET /api/items`로 부품 목록을 조회한다. 기존 버전이 이 요청을 처리하는 동안 새 버전은 어디서 시험할까?
 
 개발 서버에는 부품 서비스를 실행할 자리가 두 개 있다. 이 자리를 **슬롯**이라고 부른다. 지금 요청을 받는 Blue를 **활성 슬롯**, 새 버전을 시험하는 Green을 **후보 슬롯**이라고 하자. 다음 배포에서는 두 색의 역할이 바뀔 수 있다.
 
@@ -18,7 +18,13 @@
 | 전환 직후 검사 실패 | Blue로 복원 | Nginx가 다시 Blue로 요청을 보내도록 바꾸고, 공개 주소에서 Blue의 응답을 재검사한다. |
 | 검사 통과 후 배포 확정 | Green | 기존 연결에서 처리하던 요청이 끝나면 배포한 이미지를 기록하고 Blue를 중지한다. |
 
-Gateway와 여섯 업무 서비스가 각각 두 슬롯을 사용한다. 개발 서버에서는 한 번에 한 서비스만 전환한다. Gateway는 Jenkins가 브라우저에서 Swagger로 공급사 목록을 조회하는 검사까지 통과해야 배포를 확정한다. [슬롯 전환 코드](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/deploy/blue-green.py) · [Swagger 실행 검사](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/ci/check-swagger.cjs)
+Gateway와 여섯 업무 서비스가 각각 두 슬롯을 사용한다. 개발 서버에서는 한 번에 한 서비스만 전환한다.
+
+Gateway 전환 후 Jenkins는 브라우저에서 통합 Swagger를 열고 공급사(`/api/vendors`), 구매 발주(`/api/purchase-orders`), 판매 주문(`/api/sales-orders`), 부품(`/api/items`), 알림(`/api/notifications`) 목록을 조회한다.
+
+브라우저 검사가 실패하면 기존 경로의 목록과 Swagger 문서에 직접 접근해 응답을 확인한다. 직접 확인은 통과하는데 브라우저 검사가 두 번 실패하면 종료 코드 `42`를 반환한다. 이때 Jenkins는 이전 슬롯으로 되돌린 뒤 다시 검사한다. 다른 오류로 이 단계가 실패하면 빌드는 실패하지만 [Jenkins](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/Jenkinsfile.dev#L78-L94)는 이 단계에서 자동 복구를 요청하지 않는다.
+
+[슬롯 전환 코드](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/deploy/blue-green.py) · [Swagger 실행 검사](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/ci/check-swagger.cjs)
 
 **슬롯을 되돌려도 SQL로 바꾼 테이블 구조와 저장한 업무 데이터는 그대로 남는다.** 두 슬롯이 같은 서비스 DB를 쓰기 때문이다. 테이블 구조를 바꿀 때는 이전 버전도 그 구조에서 동작하는지 배포 전에 확인한다.
 
@@ -32,7 +38,7 @@ curl -fsS -D - -o /dev/null https://cog-erp.duckdns.org/docs/item | grep -Ei '^(
 
 예를 들어 `X-ERP-Gateway-Slot: blue`와 `X-ERP-Item-Slot: green`이 함께 보이면 요청이 Gateway의 Blue를 거쳐 부품 서비스의 Green으로 갔다. 두 색은 서로 달라도 된다. 부품 서비스를 배포했다면 **`X-ERP-Item-Slot`의 값**이 Jenkins 로그에서 예상한 슬롯과 같은지 확인한다.
 
-문서가 열린다는 사실만으로는 직원 계정으로 부품을 조회할 수 있는지 알 수 없다. [통합 Swagger](https://cog-erp.duckdns.org/swagger-ui/index.html)에서 로그인한 뒤 같은 버전의 `GET /api/v1/items`도 실행한다.
+문서가 열린다는 사실만으로는 직원 계정으로 부품을 조회할 수 있는지 알 수 없다. [통합 Swagger](https://cog-erp.duckdns.org/swagger-ui/index.html)에서 로그인한 뒤 같은 버전의 `GET /api/items`도 실행한다.
 
 ## 개발 환경에서 블루·그린을 쓰는 이유
 

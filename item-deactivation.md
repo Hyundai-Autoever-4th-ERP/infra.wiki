@@ -4,6 +4,8 @@
 
 **사용 가능한 부품만 보여 주는 화면은 목록 요청에 `active=true`를 넣어야 한다.** 이 조건을 생략하면 중단한 품번도 검색 결과에 나온다. [목록 필터 구현](https://github.com/Hyundai-Autoever-4th-ERP/erp-item/blob/1ddcb4dd8f64f47213404815a508626755aff697/src/main/java/erp/item/repository/ItemRepository.java#L18-L40)
 
+아래 예시는 Item 서비스 통합 테스트에서 사용한 경로다. 통합 Swagger에서는 `/api/items`로 시작한다.
+
 예를 들어 새 요청서에서 부품을 고르는 화면은 `GET /api/v1/items?active=true`로 조회한다. 기존 요청서에 적힌 품번을 확인할 때는 `GET /api/v1/items/{sku}`로 상세 정보를 읽는다.
 
 ## 같은 품번으로 확인하기

@@ -6,7 +6,9 @@
 
 ## 1. 사용자가 ERP에서 부품을 조회하면
 
-직원이 로그인한 뒤 부품 목록을 여는 상황이다. 화면에서 서버로 보내는 요청은 `GET /api/v1/items` 한 건이다.
+직원이 로그인한 뒤 부품 목록을 여는 상황이다. 화면에서 서버로 보내는 요청은 `GET /api/items` 한 건이다.
+
+통합 Swagger에는 `/api/items`가 보인다. Gateway는 이 경로를 `/api/v1/items`로 바꿔 Item에 전달한다. 기존 클라이언트는 버전이 포함된 주소도 계속 쓸 수 있다.
 
 ```mermaid
 flowchart TD
@@ -36,7 +38,7 @@ flowchart TD
 [통합 Swagger](https://cog-erp.duckdns.org/swagger-ui/index.html)는 브라우저에서 API 설명을 읽고 직접 요청을 보낼 수 있는 화면이다.
 
 1. 부품 문서를 연다. 이때 Gateway는 `/docs/item`을 Item의 `/v3/api-docs`로 연결한다.
-2. [로그인하고 토큰을 등록한 뒤](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/item-auth-token) `GET /api/v1/items`를 실행한다.
+2. [로그인하고 토큰을 등록한 뒤](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/item-auth-token) `GET /api/items`를 실행한다.
 3. 응답이 200이고 `data.content`에 목록이 들어오는지 확인한다. 문서가 열려도 두 번째 요청은 토큰과 차단 상태에 따라 거절될 수 있다.
 
 <details>
@@ -52,7 +54,7 @@ flowchart TD
 
 직원이 품번 두 개를 담아 판매 요청서를 보내면, 판매 서비스(Sales)가 두 품번을 모아 Item에 한 번에 조회한다. 이때 Sales는 직원 토큰을 함께 보내고 **내부 Nginx를 통해** Item에 연결한다. 브라우저에서 부품 목록이 열려도 Sales가 쓰는 내부 연결은 따로 확인해야 한다.
 
-구매 서비스도 내부망을 통해 알림 서비스에 연결할 수 있다. 알림을 보내려면 발신 서비스를 식별하는 토큰이 필요하다.
+판매·구매·재고의 알림은 각 서비스의 전송기가 Outbox를 읽어서 내부망으로 보낸다. 이때는 발신 서비스를 식별하는 토큰을 쓴다.
 
 [Sales의 부품 조회 코드](https://github.com/Hyundai-Autoever-4th-ERP/erp-sales/blob/f3c4d46/src/main/java/erp/sales/client/item/HttpItemClient.java) · [서비스별 연결 범위와 호출 예제](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-architecture#서비스-간-동기-http-호출은-restclient로)
 

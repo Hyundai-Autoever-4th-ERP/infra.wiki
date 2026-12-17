@@ -31,7 +31,7 @@
 | 서버가 느리거나 배포할 공간이 없다 | [서버 자원](https://cog-monitor.duckdns.org/d/erp-infra) | 개발 서버와 Jenkins 서버의 CPU, 메모리, 루트 디스크를 구분해서 본다. |
 | 서버 부하를 일으킨 프로그램을 찾고 싶다 | [컨테이너별 자원](https://cog-monitor.duckdns.org/d/erp-containers) | 같은 시간에 CPU나 메모리 사용이 늘어난 컨테이너를 찾는다. |
 | DB 조회가 느리거나 연결이 끊긴다 | [RDS 상태](https://cog-monitor.duckdns.org/d/erp-db) | 연결 수, 가용 메모리, 남은 공간과 읽기·쓰기 지연을 비교한다. |
-| 주문 승인 알림이 오지 않는다 | [알림 Outbox와 경보](https://cog-monitor.duckdns.org/d/erp-outbox) | 발신 대기, 재시도, 최종 실패와 알림 서비스의 인앱 전달 실패를 구별한다. |
+| 주문 승인 알림이 오지 않는다 | [알림 Outbox와 경보](https://cog-monitor.duckdns.org/d/erp-outbox) | 판매의 발신 기록부터 확인한 뒤 알림 서비스의 전달 내역을 본다. |
 
 ## 예시 1. 배포한 뒤 부품 조회가 느려졌다
 
@@ -53,12 +53,14 @@
 
 ## 예시 3. 주문은 승인됐는데 알림이 오지 않는다
 
-[알림 Outbox와 경보](https://cog-monitor.duckdns.org/d/erp-outbox)에서 **마지막 조회 후 경과 시간**과 구매·재고의 연결 상태부터 확인한다. Outbox는 발신 서비스가 전송할 알림을 저장해 두는 테이블이다. **미연결** 또는 **조회 실패**인 경우 대기 건수를 판단할 수 없다.
+[알림 Outbox와 경보](https://cog-monitor.duckdns.org/d/erp-outbox)에서 **판매(Sales)** 항목의 연결 상태와 마지막 조회 시각을 먼저 본다. Outbox는 보낼 알림을 저장하는 테이블이다. 미연결이거나 조회에 실패했다면 대기 건수가 0으로 보여도 전송 여부를 판단할 수 없다.
 
 | 화면에 보이는 상태 | 확인할 일 |
 | --- | --- |
-| 발신 대기가 늘어난다 | 구매·재고의 발송 작업이 실행 중인지 확인한다. 재시도 중인 건도 대기에 포함된다. |
-| 재시도 또는 최종 실패가 늘어난다 | 알림 서비스의 응답과 발신 측 재시도 이력을 비교한다. 다시 보내기 전 [중복 판정 방식](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/notification-retry)을 확인한다. |
+| 발신 대기가 늘어난다 | 주문 승인은 판매 전송기부터 확인한다. 발주 확정은 구매, 재고 부족은 재고 전송기를 본다. 대기 건수에는 재시도 중인 건도 포함된다. |
+| 대기가 0인데 알림이 없다 | 주문번호로 판매 Outbox를 찾는다. 기록이 없으면 승인 시각의 PostgreSQL 경고를 확인한다. 이벤트가 기록되지 않으면 전송기가 재시도할 수 없다. |
+| 판매 Outbox가 `SENT`다 | 알림 서비스가 요청을 받았다. 이벤트 ID와 수신자 사번으로 주문자의 알림함에 기록됐는지 확인한다. |
+| 재시도 또는 최종 실패가 늘어난다 | 알림 서비스의 응답과 발신 측 시도 횟수(`attempt_count`)와 마지막 오류(`last_error`)을 비교한다. 다시 보내기 전 [중복 판정 방식](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/notification-retry)을 확인한다. |
 | 인앱 전달 실패가 늘어난다 | 알림 서비스가 요청을 받은 뒤 처리한 내역을 확인한다. 과거 실패 이력이 남아 있을 수 있다. |
 
 ## 어떤 도구가 무엇을 확인할까?

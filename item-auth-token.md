@@ -35,13 +35,15 @@ Item 테스트는 허용된 내부 서비스의 직접 호출과 신뢰할 수 �
 [통합 Swagger](https://cog-erp.duckdns.org/swagger-ui/index.html)에서 로그인부터 다시 확인할 수 있다.
 
 1. **사용자·인증 (User/Auth)** 에서 `POST /api/auth/login`을 실행하고 응답의 `data.accessToken`을 복사한다.
-2. **부품 (Item)** 의 **Authorize**에 토큰 값만 입력한 뒤 `GET /api/v1/items`를 실행한다. HTTP 200이면 조회에 성공했다. `data.content`가 빈 배열이어도 정상이다.
+2. **부품 (Item)** 의 **Authorize**에 토큰 값만 입력한 뒤 `GET /api/items`를 실행한다. HTTP 200이면 조회에 성공했다. `data.content`가 빈 배열이어도 정상이다.
 
-401이 계속되면 요청 시각과 경로, 응답의 `X-Request-Id`, `X-ERP-Gateway-Slot`과 `X-ERP-Item-Slot`을 기록한다. 요청 ID는 Gateway와 Item에서 같은 요청을 찾을 때 쓰고, 슬롯은 어느 버전이 처리했는지 알려 준다. **로그를 공유할 때 토큰과 쿠키는 제외한다.**
+401이 계속되면 요청 시각과 경로, 응답의 `X-Request-Id`, `X-ERP-Gateway-Slot`과 `X-ERP-Item-Slot`을 기록한다. **로그를 공유할 때 토큰과 쿠키는 제외한다.**
 
 ### 운영자가 로그에서 거절 지점 찾기
 
-먼저 Gateway 로그에서 요청 ID를 찾는다. 내부 Nginx가 Item으로 전달했다면 해당 Item 슬롯 로그에서 같은 ID의 `Item authentication rejected`를 찾는다. Item은 사번이나 토큰 값을 기록하지 않고 `reason`으로 거절 단계를 구분한다. 요청 ID가 없다면 요청 시각과 슬롯을 대조한다.
+[Grafana 로그 화면](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/LOGS.md)에서 요청 ID로 검색할 수 있는 대상은 Gateway다. 여기서 요청 경로와 응답 상태를 확인한다. 업무 서비스의 수집 로그에는 시각, 슬롯, 로그 수준, 예외 유형 등만 남는다.
+
+Item까지 요청이 전달됐다면 응답 헤더에 표시된 Item 슬롯의 원본 로그에서 `Item authentication rejected`를 찾는다. `reason`이 거절 단계를 알려 준다. 시각과 슬롯만 일치하면 같은 요청인지 확정할 수 없다.
 
 | Item 로그의 `reason` | 확인할 내용 |
 | --- | --- |
