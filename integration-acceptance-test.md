@@ -70,7 +70,7 @@
 | 본사 출고 | 직전에 성공한 요청 본문 그대로 전송 | `CONCURRENT_MODIFICATION` |
 | 지점 수령 | 직전에 성공한 요청 본문 그대로 전송 | `CONCURRENT_MODIFICATION` |
 
-출고와 수령은 최신 버전으로 다시 요청했을 때도 차단되는지 확인하지 않았다. 여러 직원이 동시에 입고·출고를 요청하는 경우는 [부하 테스트 계획](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/business-load-test-plan)에 포함했다.
+출고와 수령은 최신 버전으로 다시 요청했을 때도 차단되는지 확인하지 않았다. 여러 직원이 같은 시각에 요청하는 경우도 이번에는 다루지 않았다.
 
 ## 알림 수신 내역
 
@@ -107,16 +107,20 @@
 
 본사 기준을 8개로 설정했다. 승인으로 가용 재고만 7개가 됐을 때는 알림이 없었다. 출고로 현재고가 10개에서 7개로 줄었을 때 한 번 왔고, 다음 출고로 4개가 됐을 때는 다시 오지 않았다.
 
-## 이번에 확인하지 않은 범위
+## 검증 범위와 후속 테스트
 
-본사 단체 알림은 역할별 명단을 대조하고 지정한 계정의 수신 여부를 확인했다. 전송기가 전체 직원 중에서 수신자를 자동으로 고르는 과정은 검증하지 않았다. 브라우저 화면, 서비스 중단과 응답 유실도 이번에는 테스트하지 않았다.
+동시 입고·승인·출고와 250명 접속 시 브라우저 화면 응답 시간은 [업무 시나리오 부하 테스트 계획](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/business-load-test-plan)에 포함했다.
+
+본사 단체 알림은 역할별 명단을 대조하고 지정한 계정의 수신 여부까지 확인했다. 전송기가 전체 직원 중에서 수신자를 자동으로 고르는 과정은 검증하지 않았다. 서비스 중단이나 응답 유실 상황도 재현하지 않았다.
 
 ## 실행 기록
 
 테스트 후 임시 수신 제한을 풀고 계정 6개에서 로그아웃했다. 서비스 DB 6곳에 테스트 데이터가 남지 않았고 Redis에서도 해당 계정의 갱신 토큰이 모두 삭제된 것을 확인했다.
 
 <details>
-<summary>4xx 응답 10건의 상세 내역</summary>
+<summary>예상한 4xx 응답 10건</summary>
+
+아래 10건은 입고 전 재고 기록이 없는지, 권한이 없거나 업무 조건을 충족하지 못한 요청을 거절하는지 확인한 결과다. 모두 예상한 응답과 일치했다.
 
 | 응답 | 횟수 | 요청 |
 |---|---:|---|
@@ -136,22 +140,26 @@
 |---|---|
 | 로그인 | `POST /auth/login` 후 `GET /users/me`에서 사번·권한·소속 확인 |
 | 기초 정보 조회 | `GET /items`, `GET /vendors`, `GET /inventory/warehouses` |
-| 발주·확정·입고 | `POST /purchase-orders`로 발주. 반환된 번호로 `POST /purchase-orders/{poNumber}/confirm` 후 `POST /purchase-orders/{poNumber}/receive` |
+| 구매 발주 | `POST /purchase-orders`에서 받은 `poNumber` 저장 |
+| 구매 발주 상세 | 확정·입고 직전에 각각 `GET /purchase-orders/{poNumber}`로 현재 상태와 최신 `version` 확인 |
+| 확정·입고 | 관리자가 `POST /purchase-orders/{poNumber}/confirm` 후 본사 직원이 `POST /purchase-orders/{poNumber}/receive` |
 | 안전재고 설정 | `PUT /inventory/stocks/safety-stock`에서 본사 창고에 8개 설정 |
 | 지점 주문 | `POST /sales-orders`에서 받은 `soNumber` 저장. 승인 전과 읽음 처리 전에 각각 `GET /notifications/stream` 연결 |
+| 판매 주문 상세 | `GET /sales-orders/{soNumber}`로 현재 상태 확인. 출고·수령 직전에 각각 최신 `version` 조회 |
 | 승인·출고·수령 | `POST /sales-orders/{soNumber}/approve` → `POST /sales-orders/{soNumber}/ship` → `POST /sales-orders/{soNumber}/receive` |
 | 반려·취소 | 별도 주문으로 본사에서 `POST /sales-orders/{soNumber}/reject`, 지점에서 `POST /sales-orders/{soNumber}/cancel` |
 | 단계별 수량 대조 | `GET /inventory/items/stocks?sku={sku}`와 `GET /inventory/movements?sku={sku}&referenceNo={번호}` 비교 |
 | 알림 확인 | `GET /notifications` → `PATCH /notifications/{id}/read` → `GET /notifications?read=false` |
 
-버전이 필요한 요청에는 주문 상세의 최신 `version`을 넣었다. 출고·수령 재전송 때만 직전에 성공한 요청 본문을 그대로 사용했다. 배송 누락은 `receivedQuantity`를 2로 두고 `discrepancyReason`을 생략했다가 `MISSING`을 넣어 다시 요청했다.
+- **중복 입고**는 완료한 발주를 다시 조회해 최신 `version`으로 요청했다. **출고·수령 재전송**은 직전에 성공한 요청 본문을 그대로 사용했다.
+- **배송 누락**은 `receivedQuantity`를 2로 두고 `discrepancyReason`을 생략했다. 400 응답 후 주문 상세와 지점 재고를 다시 조회하고, 사유에 `MISSING`을 넣어 수령을 재요청했다.
 
 </details>
 
 <details>
 <summary>주요 요청 ID와 서비스별 배포본</summary>
 
-테스트 시간은 2026년 12월 17일 17:35:32~17:36:31(한국 시간)이다. 데이터 정리 후 주문번호가 재사용될 수 있으므로 2026년 12월 17일 한국 시간과 `x-request-id`를 함께 사용한다.
+테스트 시간은 2026년 12월 17일 17:35:32~17:36:31(한국 시간)이다. 주문번호는 데이터 정리 후 재사용될 수 있어 로그를 찾을 때는 시각과 `X-Request-Id`를 함께 사용한다.
 
 | 시각 | 업무 | 요청 ID |
 |---|---|---|
@@ -160,6 +168,14 @@
 | 17:36:09.968 | SO-2026-0010 배송 누락 사유 생략 | `fffe734f435c45b2b6944e81441a6bbe` |
 | 17:36:10.057 | SO-2026-0010 사유 입력 후 수령 성공 | `64ebbf979530495da34e5c5887a6e969` |
 
-[판매 배포본](https://github.com/Hyundai-Autoever-4th-ERP/erp-sales/pull/26) · [구매 배포본](https://github.com/Hyundai-Autoever-4th-ERP/erp-procurement/pull/39) · [재고 배포본](https://github.com/Hyundai-Autoever-4th-ERP/erp-inventory/pull/63) · [알림 전송 방식](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/outbox/README.md)
+| 서비스 | 배포 커밋 | 관련 PR |
+|---|---|---|
+| 판매 | [`7635af6`](https://github.com/Hyundai-Autoever-4th-ERP/erp-sales/commit/7635af6802aafe941ab15038a8ccd72cee194ca3) | [#26](https://github.com/Hyundai-Autoever-4th-ERP/erp-sales/pull/26) |
+| 구매 | [`c2a8a2d`](https://github.com/Hyundai-Autoever-4th-ERP/erp-procurement/commit/c2a8a2d09e0a83e06831144fa32df4f1f42b5c74) | [#39](https://github.com/Hyundai-Autoever-4th-ERP/erp-procurement/pull/39) |
+| 재고 | [`63d7388`](https://github.com/Hyundai-Autoever-4th-ERP/erp-inventory/commit/63d73886e068175201f650c1e895dbde42f54bee) | [#63](https://github.com/Hyundai-Autoever-4th-ERP/erp-inventory/pull/63) |
+| 알림 | [`382e64a`](https://github.com/Hyundai-Autoever-4th-ERP/erp-notification/commit/382e64a1450e9346add875391b7f0d9e56908fbc) | [#28](https://github.com/Hyundai-Autoever-4th-ERP/erp-notification/pull/28) |
+| Gateway | [`8108b3e`](https://github.com/Hyundai-Autoever-4th-ERP/infra/commit/8108b3e585af604191b89d0595a2e8d6ca0b74d9) | [#74](https://github.com/Hyundai-Autoever-4th-ERP/infra/pull/74) |
+
+[Outbox 전송기·모니터링 연동 PR #76](https://github.com/Hyundai-Autoever-4th-ERP/infra/pull/76) · [테스트 당시 전송 및 복구 절차](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/9314d79c453f10b2e439256b6f3f1e0179858905/outbox/README.md)
 
 </details>
