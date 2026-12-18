@@ -32,6 +32,8 @@
 
 본 실행의 구매 등록은 모두 성공했다. 종료 후 두 직원이 각자 새 주문을 동시에 등록하는 실험을 판매와 구매에서 각각 5회 반복했다. 두 서비스 모두 5회 내내 한쪽은 201, 다른 쪽은 409를 받았다. 구매의 오류 코드는 `PURCHASE_ORDER_NUMBER_CONFLICT`였다.
 
+**관련 이슈** · [판매 #34 주문번호 충돌](https://github.com/Hyundai-Autoever-4th-ERP/erp-sales/issues/34) · [구매 #40 발주번호 충돌](https://github.com/Hyundai-Autoever-4th-ERP/erp-procurement/issues/40)
+
 다음 검증에서는 번호 발급 방식을 수정한 후 같은 실험에서 서로 다른 번호가 두 개 생성되는지 확인한다. 이후 같은 초기 데이터로 250명 부하를 다시 측정한다.
 
 ## 재고와 알림 대조
