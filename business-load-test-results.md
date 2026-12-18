@@ -4,7 +4,7 @@
 
 [테스트 계획](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/business-load-test-plan) · [실행 방법과 소스](https://github.com/Hyundai-Autoever-4th-ERP/infra/tree/4e07b5bb38a9627f7152accb9b7dccd51dbe00e4/performance/business)
 
-[알림 변경 전후 비교](#알림-연결과-전송-방식-변경-전후) · [부품 10만 건 검색 실험](#부품-10만-건-검색-실험)
+[AWS 250명 최종 재검증](#aws-250명-최종-재검증) · [알림 변경 전후 비교](#알림-연결과-전송-방식-변경-전후) · [부품 10만 건 검색 실험](#부품-10만-건-검색-실험)
 
 ## 250명이 접속했을 때
 
@@ -186,7 +186,57 @@ Grafana는 브라우저와 알림 조회까지 포함한 Gateway 요청을 5분 
 - 로컬 PostgreSQL 17, Java 25, 알림 DB 연결 풀 최소 2개·최대 6개. Gateway와 구매 업무 처리는 제외하고 [전송기](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/ec3b07fa3f60e0932e33bf493648c3e7984ecfb4/outbox/relay.py)의 수신자별 전송부터 알림 서비스의 저장·신호·목록 응답까지 확인했다. 전송기의 묶음 크기는 4명으로 두고 동시에 요청할 수 있는 작업 스레드를 1·2·4개로 바꿨다.
 - [변경 전](https://github.com/Hyundai-Autoever-4th-ERP/erp-notification/commit/172049ff20c5f2a762962c7b8e2c2b11f0e5c632) → [변경 후](https://github.com/Hyundai-Autoever-4th-ERP/erp-notification/commit/15de1410960887a5c7ce85c9b7019482eae7ae5e) → 변경 후 → 변경 전 순으로 각각 빈 DB에서 시작했다. 회차마다 예열 한 건을 제외하고 조건별 9회씩 실행했다. 표의 각 행은 단체 알림 18건, 목록 조회 720건에 해당한다.
 - 동시 조회는 각 단체 알림에서 가장 많이 겹친 목록 요청 수의 중앙값이다. 연결 획득은 HikariCP 히스토그램에서 1ms를 초과한 횟수다. 저장·변경 확인·목록 조회가 포함되며 AWS에서 5초마다 읽은 대기 요청 수와는 단위가 다르다.
-- 40명에게 신호를 나눠 보내면 마지막 네 명의 예약 시각은 첫 묶음보다 90ms 늦다. 80개 연결을 넘으면 같은 시간대를 다시 사용한다. [알림 PR #30](https://github.com/Hyundai-Autoever-4th-ERP/erp-notification/pull/30)의 변경이며 공유 개발 서버와 AWS 250명 환경에서의 개선 폭은 아직 측정하지 않았다.
+- 40명에게 신호를 나눠 보내면 마지막 네 명의 예약 시각은 첫 묶음보다 90ms 늦다. 80개 연결을 넘으면 같은 시간대를 다시 사용한다. [알림 PR #30](https://github.com/Hyundai-Autoever-4th-ERP/erp-notification/pull/30)에서 적용한 방식이다.
+
+</details>
+
+## AWS 250명 최종 재검증
+
+**알림 목록 p95가 77.56ms에서 32.39ms로 약 58% 줄었다.** 전송은 최대 4명씩, DB 연결 풀은 최대 6개로 유지했다. 알림함을 다시 조회하는 시점이 겹치지 않도록 변경 신호를 나눠 보냈다.
+
+12월 19일 한국 시간 기준 2차는 00시 04분 45초, 최종 측정은 01시 18분 31초부터 각각 10분간 유지했다. 두 회차 모두 599개 표본 전체에서 본사 50명과 지점 200명이 인증을 유지했다.
+
+| 알림 지표 | 2차 | 최종 |
+|---|---:|---:|
+| 알림 목록 조회 | 7,149건 | 7,560건 |
+| 목록 응답 p95 / p99 | 77.56 / 108.74ms | 32.39 / 65.51ms |
+| DB 연결 획득 p95 / p99 | 31.40 / 47.01ms | 1.51 / 8.19ms |
+| DB 연결 대기 표본 최댓값 | 20건 | 5건 |
+| DB 연결 대기가 관측된 표본 | 2 / 120 | 1 / 120 |
+| 이벤트 발생부터 알림함 저장까지 p95 | 2.04초 | 2.02초 |
+
+알림 목록 7,560건은 모두 200으로 응답했다. DB 연결 획득 시간 초과는 두 회차 모두 없었다. 대기 요청 수는 5초 단위 표본이라 사이에 발생한 짧은 대기는 빠질 수 있다. 저장 시간에는 신호 전송과 화면 표시 시간이 포함되지 않는다.
+
+![최종 유지 구간의 알림 저장 지연과 DB 연결 획득 시간](https://raw.githubusercontent.com/wiki/Hyundai-Autoever-4th-ERP/infra/images/business-final-delivery-20261219.png)
+
+본사 직원 40명이 변경 신호를 받고 목록을 조회한 기록도 따로 봤다. 조회 완료가 30건 이상 몰린 1초 구간마다 응답 시각과 소요 시간으로 최대 동시 요청 수를 추정했다. 이 값의 중앙값은 2차 40건(73개 구간)에서 최종 9건(78개 구간)으로 줄었다.
+
+### 업무 전체 결과
+
+| 250명 유지 구간 | 2차 | 최종 |
+|---|---:|---:|
+| k6 업무 요청 | 17,383건 | 17,498건 |
+| 업무 API p95 / p99 | 33.61 / 47.59ms | 35.53 / 55.85ms |
+| 부품 목록 API p95 | 15.58ms | 17.37ms |
+| 부품 화면 p95 | 524ms | 598ms |
+| 판매 화면 p95 | 559ms | 562ms |
+
+알림 조회는 빨라졌지만 업무 API와 부품 화면의 p95는 늘었다. 부품 화면 147건과 판매 화면 148건은 모두 기준 이내였다. AWS 회차별 업무량과 초기 주문 수가 조금씩 달라 작은 차이의 원인을 이번 변경으로 확정하기 어렵다.
+
+**21분간 k6 업무 요청 26,154건 중 3건이 판매 주문번호 충돌로 실패했다.** [판매 #34](https://github.com/Hyundai-Autoever-4th-ERP/erp-sales/issues/34)의 오류로 k6 종료 코드는 99였다. 본 실행에서 구매 충돌은 없었지만 종료 후 동시 등록 실험에서는 판매와 [구매 #40](https://github.com/Hyundai-Autoever-4th-ERP/erp-procurement/issues/40) 모두 5회 중 5회 충돌했다.
+
+- 주문 709건을 재고 이동 1,220건과 대조했다. 구매 입고 191건, 본사 출고 518건, 지점 수령 511건이 각각 일치했다. 수령 대기 7건은 지점 재고에 반영되지 않았다.
+- Outbox 2,447건이 모두 전송됐다. 이벤트 ID·주문번호·수신자 사번으로 대조한 알림 14,558건에 누락·중복·테스트 외 수신자는 없었다.
+
+<details>
+<summary>실행 조건과 배포 근거</summary>
+
+- [아이템 #40](https://github.com/Hyundai-Autoever-4th-ERP/erp-item/pull/40)과 [알림 #30](https://github.com/Hyundai-Autoever-4th-ERP/erp-notification/pull/30)의 develop 머지 커밋은 각각 `d0868cb`, `6d1d118`이다. 공유 개발 서버에서 로그인 후 부품·알림 목록과 두 SSE 경로를 확인했다. 공유 서버의 연결 상한은 25초, AWS 비교 환경은 두 회차 모두 120초였다.
+- [인프라 ec3b07f](https://github.com/Hyundai-Autoever-4th-ERP/infra/tree/ec3b07fa3f60e0932e33bf493648c3e7984ecfb4/performance/business) 기준이며 전송기의 HTTP 오류 기록 보완이 포함됐다. 기존 AWS 사양과 인원 구성을 유지했다. 테스트 시작 직전 판매 51건, 구매 33건, 재고 이동 98건이 있었다.
+- 예비 실행에서 UTC 브라우저가 12월 18일까지만 조회해 한국 시간 19일 주문을 찾지 못했다. Playwright의 브라우저 컨텍스트에 `timezone_id="Asia/Seoul"`을 지정하고 화면 11건을 확인한 뒤 본 실행을 시작했다. 이 설정은 이번 실행에만 적용했다.
+- 판매 충돌 요청 ID는 `721fbad1aa054bab8595758c17bfa8a3`, `a4c196dc6fe5432e90ff56ebec4bd565`, `341061917c62499b8f3b4c5e062a9a5f`다.
+
+![최종 유지 구간의 Gateway 요청량과 응답 시간](https://raw.githubusercontent.com/wiki/Hyundai-Autoever-4th-ERP/infra/images/business-final-api-20261219.png)
 
 </details>
 
