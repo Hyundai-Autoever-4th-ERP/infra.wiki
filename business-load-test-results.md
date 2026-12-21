@@ -113,7 +113,7 @@ p95는 회차별 값의 중앙값이다. 최댓값과 건수는 최종 버전 �
 | 2 | 최종 → 최초 | 37.53ms | 32.77ms |
 | 3 | 최초 → 최종 | 37.37ms | 32.62ms |
 
-[12월 21일 교차 검증 실행 방법](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/8cde2d3c8d5927904ed270f02868dfa0bb5c71d8/performance/business/aws/README.md#12월-21일-교차-검증) · [최초 버전 목록](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/8cde2d3c8d5927904ed270f02868dfa0bb5c71d8/performance/business/versions) · [최종 버전 목록](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/8cde2d3c8d5927904ed270f02868dfa0bb5c71d8/performance/business/versions-2026-12-21)
+[12월 21일 교차 검증 실행 방법](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/a8f6e9f58ef1254ca273c31c96ec5ff3376679a9/performance/business/aws/README.md#12월-21일-교차-검증) · [최초 버전 목록](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/8cde2d3c8d5927904ed270f02868dfa0bb5c71d8/performance/business/versions) · [최종 버전 목록](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/8cde2d3c8d5927904ed270f02868dfa0bb5c71d8/performance/business/versions-2026-12-21)
 
 <details>
 <summary>회차별 요청 수와 p99, 시험 환경, 서비스별 커밋</summary>
