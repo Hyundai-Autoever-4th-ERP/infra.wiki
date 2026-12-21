@@ -15,14 +15,15 @@
 | 배포 전 | Blue | 두 버전을 함께 띄울 만큼 메모리가 남았는지, 기존 서비스가 정상인지 확인한다. 가용 메모리가 로그의 최소 요구량보다 작으면 여기서 멈춘다. |
 | 후보 검사 | Blue | Green이 실행 준비를 마쳤는지 확인한 뒤 Green에 직접 부품 목록을 요청한다. 실패하면 Blue가 계속 요청을 받는다. |
 | 전환 직후 | Green | 공개 주소로 부품 API 문서를 요청해 HTTP 200과 Green을 가리키는 응답 헤더를 확인한다. 부품 목록 조회와 Sales에서 Item을 호출하는 경로도 검사한다. |
-| 전환 직후 검사 실패 | Blue로 복원 | Nginx가 다시 Blue로 요청을 보내도록 바꾸고, 공개 주소에서 Blue의 응답을 재검사한다. |
+| 전환 후 DNS 조회 실패로 검사 보류 | Green 유지 | 두 슬롯을 남겨 둔다. [주소 조회가 복구되면 공개 경로를 다시 검사한다](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/jenkins-deployment-recovery#dns-조회가-실패하면). |
+| 전환 직후 응답 또는 슬롯 검사 실패 | Blue로 복원 | Nginx가 다시 Blue로 요청을 보내도록 바꾸고, 공개 주소에서 Blue의 응답을 재검사한다. |
 | 검사 통과 후 배포 확정 | Green | 기존 연결에서 처리하던 요청이 끝나면 배포한 이미지를 기록하고 Blue를 중지한다. |
 
 Gateway와 여섯 업무 서비스가 각각 두 슬롯을 사용한다. 개발 서버에서는 한 번에 한 서비스만 전환한다.
 
-Gateway 전환 후 Jenkins는 브라우저에서 통합 Swagger를 열고 공급사(`/api/vendors`), 구매 발주(`/api/purchase-orders`), 판매 주문(`/api/sales-orders`), 부품(`/api/items`), 알림(`/api/notifications`) 목록을 조회한다.
+Gateway 전환 후 Jenkins는 Vercel 고정 주소와 개발 미리보기 주소의 로그인 사전 요청을 허용하고 미등록 주소를 차단하는지 확인한다. 통과하면 브라우저에서 통합 Swagger를 열고 공급사(`/api/vendors`), 구매 발주(`/api/purchase-orders`), 판매 주문(`/api/sales-orders`), 부품(`/api/items`), 알림(`/api/notifications`) 목록을 조회한다.
 
-브라우저 검사가 실패하면 기존 경로의 목록과 Swagger 문서에 직접 접근해 응답을 확인한다. 직접 확인은 통과하는데 브라우저 검사가 두 번 실패하면 종료 코드 `42`를 반환한다. 이때 Jenkins는 이전 슬롯으로 되돌린 뒤 다시 검사한다. 다른 오류로 이 단계가 실패하면 빌드는 실패하지만 [Jenkins](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/Jenkinsfile.dev#L78-L94)는 이 단계에서 자동 복구를 요청하지 않는다.
+DNS 조회가 계속 실패하면 Jenkins는 검증을 보류한다. 다른 이유로 브라우저 검사가 실패하면 기존 경로의 목록과 Swagger 문서에 직접 접근해 응답을 확인한다. 직접 확인은 통과하는데 브라우저 검사가 두 번 실패하면 종료 코드 `42`를 반환한다. 이때 Jenkins는 이전 슬롯으로 되돌린 뒤 다시 검사한다. 다른 오류로 이 단계가 실패하면 빌드는 실패하지만 [Jenkins](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/Jenkinsfile.dev#L70-L80)는 이 단계에서 자동 복구를 요청하지 않는다.
 
 [슬롯 전환 코드](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/deploy/blue-green.py) · [Swagger 실행 검사](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/ci/check-swagger.cjs)
 
