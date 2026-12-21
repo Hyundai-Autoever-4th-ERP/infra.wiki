@@ -20,7 +20,7 @@
 |---|---|---|
 | [통합·인수 테스트 결과](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/integration-acceptance-test) | 개발 서버 검증 완료 | 구매·판매 처리 순서, 단계별 재고, 예외 응답, 알림 8종의 예상·실제 수신 건수 |
 | [업무 시나리오 부하 테스트 계획](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/business-load-test-plan) | 계획 | 전용 환경 구성안, 동시 승인·중복 요청, 250명 부하 단계, 통과·중단 기준 |
-| [업무 시나리오 부하 테스트 결과](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/business-load-test-results) | 주문번호 충돌 재검증 필요 | 250명 화면 응답 시간, 재고·알림 대조, 판매·구매 주문번호 충돌 |
+| [업무 시나리오 부하 테스트 결과](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/business-load-test-results) | 250명 교차 검증 완료 | 전체 업무 API p95 12.7% 단축, 주문번호 충돌 16건 → 0건, [이전 기록에서 응답 시간이 늘어난 이유](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/business-load-test-results#이전-기록에서는-왜-느려졌을까) |
 
 ## 인증과 계정 정지
 
