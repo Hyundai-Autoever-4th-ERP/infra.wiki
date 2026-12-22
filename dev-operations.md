@@ -21,7 +21,7 @@
 
 첫 정리 직후 같은 조건으로 다시 조회했을 때 삭제 후보는 0개였다. 블루·그린 배포 후에도 디스크 사용률은 48%였다.
 
-[디스크 경보](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/alerts.yml)는 사용률이 80% 이상 90% 미만이면 경고, 90% 이상이면 위험으로 분류한다. 해당 상태가 2분 이상 이어지면 알린다. [배포 전 검사](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/deploy/list-old-images.py)는 Docker 저장 위치에 남은 공간이 **1,536MiB 미만**이거나 새 파일을 만들 수 있는 자리(inode)가 **10,000개 미만**이면 다운로드 전에 멈춘다. 경보와 배포 차단 기준이 다르므로 두 수치를 모두 확인한다.
+[디스크 경보](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/prometheus/alerts.yml)는 사용률이 80% 이상 90% 미만이면 경고, 90% 이상이면 위험으로 분류한다. 해당 상태가 2분 이상 이어지면 알린다. [배포 전 검사](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/deploy/images/list-old-images.py)는 Docker 저장 위치에 남은 공간이 **1,536MiB 미만**이거나 새 파일을 만들 수 있는 자리(inode)가 **10,000개 미만**이면 다운로드 전에 멈춘다. 경보와 배포 차단 기준이 다르므로 두 수치를 모두 확인한다.
 
 개발 EC2에서 관리자 권한으로 아래 명령을 실행한다. 마지막 명령은 삭제 후보만 보여 준다.
 
@@ -37,7 +37,7 @@ journalctl -u erp-dev-image-cleanup.service -n 20 --no-pager
 python3 ./list-old-images.py "$DEV_ECR_REGISTRY"
 ```
 
-- [정리 타이머](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/deploy/erp-dev-image-cleanup.timer)는 부팅 5분 뒤부터 매시간 [정리 작업](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/deploy/erp-dev-image-cleanup.service)을 실행한다. 생성한 지 7일이 넘은 ERP 이미지 중 사용처가 없는 것만 대상으로 삼는다.
+- [정리 타이머](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/deploy/images/erp-dev-image-cleanup.timer)는 부팅 5분 뒤부터 매시간 [정리 작업](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/deploy/images/erp-dev-image-cleanup.service)을 실행한다. 생성한 지 7일이 넘은 ERP 이미지 중 사용처가 없는 것만 대상으로 삼는다.
 - 실행·중지 상태의 컨테이너, 블루·그린 양쪽 슬롯, 현재와 이전 복구 이미지가 참조하는 것은 보존한다. 배포 중이거나 완료하지 못한 전환이 있으면 정리를 보류한다. 보호할 이미지가 불명확하면 해당 서비스의 정리를 건너뛴다.
 - 남은 공간이 2GiB 미만이면 로그 수집도 일시 중단된다. 정리 후에도 공간이 부족하면 어떤 디렉터리가 커졌는지 확인하고 볼륨 확장을 검토한다. 일괄 삭제로 복구용 이미지나 DB 볼륨을 지우지 않는다.
 
@@ -59,11 +59,11 @@ python3 ./list-old-images.py "$DEV_ECR_REGISTRY"
 
 ## EC2나 RDS 경보를 받았을 때
 
-개발 EC2가 멈추면 그 안의 Grafana도 열리지 않는다. 이때는 AWS 서울 리전의 EC2 상태와 [외부 감시](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/external-watch.py)를 먼저 확인한다.
+개발 EC2가 멈추면 그 안의 Grafana도 열리지 않는다. 이때는 AWS 서울 리전의 EC2 상태와 [외부 감시](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/aws/external-watch.py)를 먼저 확인한다.
 
 - **서버가 예정보다 일찍 꺼졌다.** 매분 AWS Lambda가 개발·Jenkins 서버를 각각 확인한다. 실제 기동을 확인한 서버가 중지되면 메일을 보낸다. 한국 시간 21시에 그날의 감시 상태를 초기화하므로 예정된 종료 때는 장애 알림을 보내지 않는다. 아침에 기동 자체가 없었던 경우에는 전날의 정상 종료와 구분할 수 없다.
 - **EC2는 실행 중인데 화면이 안 열린다.** 기동 후 5분부터 ERP의 Swagger 화면과 Grafana·Jenkins의 로그인 화면을 확인한다. 인증서, HTTP 200, 화면별 본문 표시 중 하나라도 두 번 연속 실패하면 메일을 보낸다. 이후 성공하면 복구를 알린다.
-- **감시 자체가 멈춘 것 같다.** 외부 점검 완료 신호가 5분간 없으면 [CloudWatch 경보](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/aws-alarms.py) 중 `ERPDev-ExternalWatch`가 작동한다. Lambda 최근 실행 기록과 EventBridge 실행 일정을 확인한다. 외부 점검도 같은 SNS 메일 경로를 사용하므로 메일 전달 장애가 의심되면 SNS의 실패 건수도 확인한다.
+- **감시 자체가 멈춘 것 같다.** 외부 점검 완료 신호가 5분간 없으면 [CloudWatch 경보](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/aws/aws-alarms.py) 중 `ERPDev-ExternalWatch`가 작동한다. Lambda 최근 실행 기록과 EventBridge 실행 일정을 확인한다. 외부 점검도 같은 SNS 메일 경로를 사용하므로 메일 전달 장애가 의심되면 SNS의 실패 건수도 확인한다.
 
 | 조건 | 먼저 할 일 |
 | --- | --- |
@@ -108,7 +108,7 @@ python3 ./list-old-images.py "$DEV_ECR_REGISTRY"
 
 ### 자동 백업과 실제 복원 검증
 
-[외부 백업 점검기](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/external-watch.py)는 개발 EC2와 독립적으로 실행한다. 최초 판정 기준 시각은 2026년 12월 16일 20시 45분이다. 시각은 모두 한국 시간이다.
+[외부 백업 점검기](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/aws/external-watch.py)는 개발 EC2와 독립적으로 실행한다. 최초 판정 기준 시각은 2026년 12월 16일 20시 45분이다. 시각은 모두 한국 시간이다.
 
 | [RDS 화면](https://cog-monitor.duckdns.org/d/erp-db)의 표시 | 해석과 다음 조치 |
 | --- | --- |
@@ -126,12 +126,12 @@ python3 ./list-old-images.py "$DEV_ECR_REGISTRY"
 
 ## 사용료가 늘면
 
-[예산 설정](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/cost-budget.py)은 AWS 계정 전체에서 크레딧을 빼기 전 월 사용료를 집계한다. 월 80달러 예산의 80%인 64달러와 100%인 80달러를 각각 **초과**하면 AWS Budgets가 이메일을 보낸다. 자동 중지는 없다. 기존 실청구 알림도 유지한다.
+[예산 설정](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/aws/cost-budget.py)은 AWS 계정 전체에서 크레딧을 빼기 전 월 사용료를 집계한다. 월 80달러 예산의 80%인 64달러와 100%인 80달러를 각각 **초과**하면 AWS Budgets가 이메일을 보낸다. 자동 중지는 없다. 기존 실청구 알림도 유지한다.
 
 12월 1~15일 추정 사용료는 36.96달러였다. 같은 금액의 크레딧을 적용해 실청구액은 반올림하면 0달러였다. 알림이 오면 Cost Explorer에서 기간을 맞춘 뒤 서비스별로 묶어 사용료가 늘어난 항목을 찾는다.
 
 **태그가 없는 이미지도 배포에 필요할 수 있다.** 12월 16일 ECR 7개 저장소의 이미지 60개를 확인했다. 무태그 2개는 태그가 있는 Gateway 이미지가 참조하는 실행 이미지와 빌드 증명 파일이었다. 둘 다 보존했다.
 
-[정리 후보 조회](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/deploy/ecr-retention.py)는 최근 31일 동안 올리거나 가져온 이미지, 현재 배포, 양쪽 슬롯, 복구용 이미지, 서버 캐시와 다른 이미지의 참조를 확인한다. 보호 목록을 확정할 수 없으면 해당 서비스는 건너뛴다. 이 조회는 [개발 서버 디스크 자동 정리](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/deploy/list-old-images.py)와 별개이며 ECR에서 자동 삭제하지 않는다. [AWS의 이미지 삭제 동작](https://docs.aws.amazon.com/cli/latest/reference/ecr/batch-delete-image.html)상 식별자로 지우면 조회 이후에 추가된 태그도 함께 사라질 수 있다.
+[정리 후보 조회](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/deploy/images/ecr-retention.py)는 최근 31일 동안 올리거나 가져온 이미지, 현재 배포, 양쪽 슬롯, 복구용 이미지, 서버 캐시와 다른 이미지의 참조를 확인한다. 보호 목록을 확정할 수 없으면 해당 서비스는 건너뛴다. 이 조회는 [개발 서버 디스크 자동 정리](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/deploy/images/list-old-images.py)와 별개이며 ECR에서 자동 삭제하지 않는다. [AWS의 이미지 삭제 동작](https://docs.aws.amazon.com/cli/latest/reference/ecr/batch-delete-image.html)상 식별자로 지우면 조회 이후에 추가된 태그도 함께 사라질 수 있다.
 
 [Grafana와 Prometheus로 장애 찾기](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/grafana-prometheus) · [블루·그린 전환과 복구](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/service-rollback)

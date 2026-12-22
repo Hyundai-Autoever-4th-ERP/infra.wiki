@@ -23,9 +23,9 @@ Gateway와 여섯 업무 서비스가 각각 두 슬롯을 사용한다. 개발 
 
 Gateway 전환 후 Jenkins는 Vercel 고정 주소와 개발 미리보기 주소의 로그인 사전 요청을 허용하고 미등록 주소를 차단하는지 확인한다. 통과하면 브라우저에서 통합 Swagger를 열고 공급사(`/api/vendors`), 구매 발주(`/api/purchase-orders`), 판매 주문(`/api/sales-orders`), 부품(`/api/items`), 알림(`/api/notifications`) 목록을 조회한다.
 
-DNS 조회가 계속 실패하면 Jenkins는 검증을 보류한다. 다른 이유로 브라우저 검사가 실패하면 기존 경로의 목록과 Swagger 문서에 직접 접근해 응답을 확인한다. 직접 확인은 통과하는데 브라우저 검사가 두 번 실패하면 종료 코드 `42`를 반환한다. 이때 Jenkins는 이전 슬롯으로 되돌린 뒤 다시 검사한다. 다른 오류로 이 단계가 실패하면 빌드는 실패하지만 [Jenkins](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/Jenkinsfile.dev#L70-L80)는 이 단계에서 자동 복구를 요청하지 않는다.
+DNS 조회가 계속 실패하면 Jenkins는 검증을 보류한다. 다른 이유로 브라우저 검사가 실패하면 기존 경로의 목록과 Swagger 문서에 직접 접근해 응답을 확인한다. 직접 확인은 통과하는데 브라우저 검사가 두 번 실패하면 종료 코드 `42`를 반환한다. 이때 Jenkins는 이전 슬롯으로 되돌린 뒤 다시 검사한다. 다른 오류로 이 단계가 실패하면 빌드는 실패하지만 [Jenkins](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/Jenkinsfile.dev#L75-L85)는 이 단계에서 자동 복구를 요청하지 않는다.
 
-[슬롯 전환 코드](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/deploy/blue-green.py) · [Swagger 실행 검사](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/ci/check-swagger.cjs)
+[슬롯 전환 코드](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/deploy/blue-green.py) · [Swagger 실행 검사](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/ci/gateway/check-swagger.cjs)
 
 **슬롯을 되돌려도 SQL로 바꾼 테이블 구조와 저장한 업무 데이터는 그대로 남는다.** 두 슬롯이 같은 서비스 DB를 쓰기 때문이다. 테이블 구조를 바꿀 때는 이전 버전도 그 구조에서 동작하는지 배포 전에 확인한다.
 

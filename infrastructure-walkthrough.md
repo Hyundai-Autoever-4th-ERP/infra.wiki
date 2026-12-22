@@ -45,7 +45,7 @@ flowchart TD
 <summary>개발자용 · 요청 경로와 인증 코드</summary>
 
 - [외부 Nginx 설정](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/deploy/nginx/cog-erp.conf) · [Gateway 라우팅 규칙](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/api-gateway/src/main/resources/application.yml) · [Swagger 초기화](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/api-gateway/src/main/resources/static/swagger-ui/init.js)
-- [토큰 검증과 요청 거절](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/api-gateway/src/main/java/erp/gateway/AccessTokenGatewayFilterFactory.java) · [Redis에서 차단 키 조회](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/api-gateway/src/main/java/erp/gateway/AccessBlocklist.java)
+- [토큰 검증과 요청 거절](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/api-gateway/src/main/java/erp/gateway/auth/AccessTokenGatewayFilterFactory.java) · [Redis에서 차단 키 조회](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/api-gateway/src/main/java/erp/gateway/auth/AccessBlocklist.java)
 - [Auth는 리프레시 토큰 해시를 Redis에 저장한다](https://github.com/Hyundai-Autoever-4th-ERP/erp-auth/blob/main/src/main/java/erp/auth/auth/repository/RefreshTokenStore.java#L22-L35). 새 액세스 토큰을 발급할 때 쓰는 값이다. Gateway는 [별도 계정](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gateway-redis-acl)으로 차단 키의 존재 여부만 확인한다.
 
 </details>
@@ -89,7 +89,7 @@ flowchart TD
 1. [도메인 공통 파이프라인](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/vars/erpService.groovy) 또는 [수동 배포 작업](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/Jenkinsfile.dev)이 지정한 버전을 빌드하고 검사한다.
 2. [배포 요청 스크립트](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/resources/erp/deploy-dev.sh)가 테스트를 통과한 프로그램을 컨테이너 이미지로 묶어 AWS 이미지 저장소(ECR)에 올린다. 이미지 내용을 식별하는 값인 다이제스트와 서비스 이름을 AWS의 원격 명령 서비스(SSM)로 개발 서버(EC2)에 전달한다.
 3. [EC2 배포 스크립트](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/deploy/deploy-service.sh)가 [슬롯 전환 코드](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/deploy/blue-green.py)를 실행한다. 메모리 여유와 기존 슬롯 상태를 확인하고 [Docker Compose](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/compose.blue-green.yaml)로 새 슬롯을 띄운다. 이미지가 일치하는지 확인하고 Nginx 설정은 문법 검사 후 적용한다.
-4. [배포 중 API 검사](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/deploy/check-dev-api.sh)는 응답 코드와 본문을 확인한다. [슬롯 전환 자동 테스트](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/ci/test-blue-green.py)는 이 배포 로직 자체를 시험한다.
+4. [배포 중 API 검사](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/deploy/check-dev-api.sh)는 응답 코드와 본문을 확인한다. [슬롯 전환 자동 테스트](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/ci/deploy/test-blue-green.py)는 이 배포 로직 자체를 시험한다.
 
 </details>
 

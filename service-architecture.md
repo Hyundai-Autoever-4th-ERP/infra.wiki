@@ -42,7 +42,7 @@ Auth는 계정 상태를 자기 DB에 저장한다. 이미 로그인한 직원�
 
 액세스 토큰은 업무 요청에 쓰고, 리프레시 토큰은 새 액세스 토큰을 받을 때 쓴다. 정지하면 차단 키가 기존 액세스 토큰의 사용을 막고, 리프레시 토큰 해시를 지워 새 토큰 발급도 막는다.
 
-[Auth의 토큰 해시 저장](https://github.com/Hyundai-Autoever-4th-ERP/erp-auth/blob/main/src/main/java/erp/auth/auth/repository/RefreshTokenStore.java#L22-L35) · [정지·해제 처리](https://github.com/Hyundai-Autoever-4th-ERP/erp-auth/blob/main/src/main/java/erp/auth/user/service/UserService.java#L172-L191) · [Gateway의 차단 확인](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/api-gateway/src/main/java/erp/gateway/AccessBlocklist.java#L22-L25) · [Redis 권한과 배포 검증](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gateway-redis-acl)
+[Auth의 토큰 해시 저장](https://github.com/Hyundai-Autoever-4th-ERP/erp-auth/blob/main/src/main/java/erp/auth/auth/repository/RefreshTokenStore.java#L22-L35) · [정지·해제 처리](https://github.com/Hyundai-Autoever-4th-ERP/erp-auth/blob/main/src/main/java/erp/auth/user/service/UserService.java#L172-L191) · [Gateway의 차단 확인](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/api-gateway/src/main/java/erp/gateway/auth/AccessBlocklist.java#L22-L25) · [Redis 권한과 배포 검증](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gateway-redis-acl)
 
 ## 서비스에서 다른 서비스를 호출할 때
 

@@ -35,7 +35,7 @@ Auth·Item·Inventory·Procurement·Sales·Notification은 같은 RDS를 쓴다.
 
 ## 같은 요청으로 비교한 결과
 
-[비교 스크립트](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/deploy/compare-pools.py)는 개발 EC2에서 전용 직원 계정으로 로그인한 뒤 공개 HTTPS 주소를 호출한다. 내 정보와 부품·알림·창고·거래처·판매 주문 목록을 한 묶음으로 동시에 요청한다. 초당 세 묶음씩 10초간 예열하고 30초간 540건을 측정했다. 로그인과 예열 요청은 집계에서 제외했다.
+[비교 스크립트](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/deploy/diagnostics/compare-pools.py)는 개발 EC2에서 전용 직원 계정으로 로그인한 뒤 공개 HTTPS 주소를 호출한다. 내 정보와 부품·알림·창고·거래처·판매 주문 목록을 한 묶음으로 동시에 요청한다. 초당 세 묶음씩 10초간 예열하고 30초간 540건을 측정했다. 로그인과 예열 요청은 집계에서 제외했다.
 
 | 측정 시점 | 성공 건수 | 초당 성공 건수 | p95 | p99 |
 | --- | ---: | ---: | ---: | ---: |

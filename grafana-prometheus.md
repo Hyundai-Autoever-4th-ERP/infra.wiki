@@ -54,7 +54,7 @@
 2. **얼마나 많은 요청이 느렸는지 본다.** 예를 들어 최근 5분의 p95가 300ms라면 약 95%가 300ms 안에 응답을 시작했다는 뜻이다. p99만 크게 늘었다면 일부 요청이 유독 느려졌을 수 있다. 요청이 적을 때는 한두 건이 결과를 크게 바꾼다.
 3. **다른 서비스도 느렸는지 본다.** 부품만 느리면 부품 컨테이너와 로그를 확인한다. 여러 서비스가 함께 느려지면 EC2의 가용 메모리, 공유 RDS의 연결 수와 지연을 먼저 확인한다. [디스크와 DB 복구 절차](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/dev-operations)에 경보 기준과 조치 순서가 있다.
 
-[Gateway](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/api-gateway/src/main/java/erp/gateway/RequestTraceFilter.java)는 응답 헤더를 보내기 직전까지 시간을 잰다. p95·p99는 구간별 요청 수로 추정하므로 10초를 넘는 지연은 구분하기 어렵다. 실시간 알림은 **연결을 여는 시간**만 측정한다. 연결한 뒤 개별 알림이 도착하기까지 걸린 시간은 따로 확인한다.
+[Gateway](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/api-gateway/src/main/java/erp/gateway/observability/RequestTraceFilter.java)는 응답 헤더를 보내기 직전까지 시간을 잰다. p95·p99는 구간별 요청 수로 추정하므로 10초를 넘는 지연은 구분하기 어렵다. 실시간 알림은 **연결을 여는 시간**만 측정한다. 연결한 뒤 개별 알림이 도착하기까지 걸린 시간은 따로 확인한다.
 
 ## 예시 2. 내 요청 한 건만 503으로 실패했다
 
@@ -62,7 +62,7 @@
 
 `503 · GET item · 42 ms · green`이면 Gateway의 green 슬롯에서 부품 조회 경로를 선택하고 42ms 뒤 503 응답을 시작한 것이다. 요청이 부품 서비스까지 전달됐는지는 이 한 줄만으로 알 수 없다. 같은 시각의 Redis 상태와 Gateway·부품 서비스의 경고, 예외 유형을 확인한다. 두 서비스에서 서로 다른 슬롯이 실행될 수 있다.
 
-기록이 없다면 먼저 조회 범위와 **최근 2분 수집 횟수**, **수집 누락 가능성이 있는 구간**을 확인한다. [로그 수집기](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/LOGS.md)는 허용한 항목만 전송하고 처리량을 제한한다. Loki에서 최근 24시간을 검색할 수 있다.
+기록이 없다면 먼저 조회 범위와 **최근 2분 수집 횟수**, **수집 누락 가능성이 있는 구간**을 확인한다. [로그 수집기](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/logs/README.md)는 허용한 항목만 전송하고 처리량을 제한한다. Loki에서 최근 24시간을 검색할 수 있다.
 
 > 제보할 때는 한국 시각, 요청 방식과 경로, 응답 상태, 오류 코드, 요청 ID를 전달한다. 인증 토큰이나 쿠키가 담긴 헤더 전체는 공유하지 않는다.
 
@@ -97,14 +97,14 @@ flowchart LR
     W -->|"장애와 복구"| T
 ```
 
-- [Prometheus](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/prometheus.yml)는 개발 서버에서 기본 15초마다 수치를 수집한다. [내부 Nginx](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/nginx-metrics.conf)가 실제 요청을 받는 Gateway의 지표를 전달한다. [Redis 점검](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/api-gateway/src/main/java/erp/gateway/BlocklistProbe.java)은 직원이 접속하지 않아도 조회 권한을 확인한다.
-- [Blackbox Exporter](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/probes.yml)는 공개 주소로 여섯 서비스의 상태를 확인한다. 리다이렉트 없이 4초 안에 HTTP 200과 `"status":"UP"`을 함께 받아야 통과한다.
+- [Prometheus](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/prometheus/prometheus.yml)는 개발 서버에서 기본 15초마다 수치를 수집한다. [내부 Nginx](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/nginx/nginx-metrics.conf)가 실제 요청을 받는 Gateway의 지표를 전달한다. [Redis 점검](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/api-gateway/src/main/java/erp/gateway/auth/BlocklistProbe.java)은 직원이 접속하지 않아도 조회 권한을 확인한다.
+- [Blackbox Exporter](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/prometheus/probes.yml)는 공개 주소로 여섯 서비스의 상태를 확인한다. 리다이렉트 없이 4초 안에 HTTP 200과 `"status":"UP"`을 함께 받아야 통과한다.
 - Node Exporter는 개발 EC2 자원을, cAdvisor는 컨테이너 자원을 확인한다. cAdvisor에 Docker 소켓을 연결하지 않는다. 컨테이너 CPU는 코어 하나를 모두 사용하면 100%이므로 여러 코어를 쓰면 100%를 넘을 수 있다.
-- [Jenkins 수집기](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/jenkins-metrics.py)는 1분마다 완료한 빌드와 서버 자원 요약을 AWS Systems Manager(SSM)에 기록한다. 빌드 로그와 실행 매개변수는 복사하지 않는다. RDS 지표는 CloudWatch에서 읽는다. 최근 변경이 모든 화면에 동시에 표시되지는 않는다.
+- [Jenkins 수집기](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/collectors/jenkins-metrics.py)는 1분마다 완료한 빌드와 서버 자원 요약을 AWS Systems Manager(SSM)에 기록한다. 빌드 로그와 실행 매개변수는 복사하지 않는다. RDS 지표는 CloudWatch에서 읽는다. 최근 변경이 모든 화면에 동시에 표시되지는 않는다.
 
 ## 로그인은 되는데 사용자 목록만 안 열린다면
 
-[API 성능](https://cog-monitor.duckdns.org/d/erp-api)에서 **마지막 업무 점검** 시각을 먼저 본다. [업무 점검기](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/business-probe.py)는 10분마다 전용 계정 두 개로 로그인하고 실제 데이터를 조회한다. 배포가 진행 중이면 점검을 한 번 건너뛸 수 있다.
+[API 성능](https://cog-monitor.duckdns.org/d/erp-api)에서 **마지막 업무 점검** 시각을 먼저 본다. [업무 점검기](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/collectors/business-probe.py)는 10분마다 전용 계정 두 개로 로그인하고 실제 데이터를 조회한다. 배포가 진행 중이면 점검을 한 번 건너뛸 수 있다.
 
 | 화면에 표시되는 항목 | 확인하는 동작 |
 | --- | --- |
@@ -116,7 +116,7 @@ flowchart LR
 
 ## 경보가 왔을 때
 
-[Prometheus 경보](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/alerts.yml)는 Alertmanager를 거쳐 SNS 구독을 확인한 이메일로 전송한다. [알림 화면](https://cog-monitor.duckdns.org/d/erp-outbox)에서 현재 경보와 해제 이력을 확인한다.
+[Prometheus 경보](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/prometheus/alerts.yml)는 Alertmanager를 거쳐 SNS 구독을 확인한 이메일로 전송한다. [알림 화면](https://cog-monitor.duckdns.org/d/erp-outbox)에서 현재 경보와 해제 이력을 확인한다.
 
 | 대표 조건 | 경보가 켜지기까지 조건이 유지되는 시간 |
 | --- | --- |
@@ -144,9 +144,9 @@ flowchart LR
 
 ## 어디까지 기록이 남을까?
 
-[개발 서버 설정](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/compose.yaml)에서 Prometheus 보존 시간을 48시간으로 정했다. 저장한 데이터 블록의 합이 450MB에 도달하면 이전 기록이 더 일찍 정리될 수 있다. 요청 로그는 [별도 설정](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/loki.yaml)으로 24시간 보관한다. 장애 시각과 요청 ID를 먼저 기록해 둔다.
+[개발 서버 설정](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/stack/compose.yaml)에서 Prometheus 보존 시간을 48시간으로 정했다. 저장한 데이터 블록의 합이 450MB에 도달하면 이전 기록이 더 일찍 정리될 수 있다. 요청 로그는 [별도 설정](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/logs/loki.yaml)으로 24시간 보관한다. 장애 시각과 요청 ID를 먼저 기록해 둔다.
 
-모니터링 도메인에서는 [Nginx](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/nginx-grafana.conf)가 HTTPS 요청을 Grafana에만 전달한다. Prometheus와 Loki는 서버 내부에서 조회한다. Grafana 인증서는 [개발 API와 같은 타이머](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/certificate-renewal)로 갱신한다.
+모니터링 도메인에서는 [Nginx](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/nginx/nginx-grafana.conf)가 HTTPS 요청을 Grafana에만 전달한다. Prometheus와 Loki는 서버 내부에서 조회한다. Grafana 인증서는 [개발 API와 같은 타이머](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/certificate-renewal)로 갱신한다.
 
 ## 개발 서버에서 확인한 결과
 
@@ -187,4 +187,4 @@ flowchart LR
 | 서비스와 접근 범위 | 6개 서비스가 모두 정상으로 표시됐다. 외부에서 모니터링 도메인의 `/metrics`와 `/api/v1/query`를 호출하면 404를 반환했다. |
 | 인증서 | `erp-cert-renew.timer`가 활성화돼 있었고 Grafana 인증서 갱신 모의 실행을 통과했다. |
 
-[설치·HTTPS 설정 명령](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/README.md) · [배포 후 점검 스크립트](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/verify.sh) · [개발 서버 운영 문서](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/reference-notes)
+[설치·HTTPS 설정 명령](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/README.md) · [배포 후 점검 스크립트](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/monitoring/stack/verify.sh) · [개발 서버 운영 문서](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/reference-notes)

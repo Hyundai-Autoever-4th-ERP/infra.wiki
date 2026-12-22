@@ -28,7 +28,7 @@
 
 차단 표시는 정지 전에 나온 액세스 토큰이 모두 만료될 때까지만 필요하다. 표시가 사라져도 계정 상태는 Auth의 DB에 남는다. 관리자가 정지를 풀기 전까지는 다시 로그인할 수 없다.
 
-[Auth의 리프레시 토큰 저장](https://github.com/Hyundai-Autoever-4th-ERP/erp-auth/blob/main/src/main/java/erp/auth/auth/repository/RefreshTokenStore.java) · [차단 키 생성과 삭제](https://github.com/Hyundai-Autoever-4th-ERP/erp-auth/blob/main/src/main/java/erp/auth/auth/repository/AccessBlocklistStore.java) · [Gateway의 차단 확인](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/api-gateway/src/main/java/erp/gateway/AccessBlocklist.java)
+[Auth의 리프레시 토큰 저장](https://github.com/Hyundai-Autoever-4th-ERP/erp-auth/blob/main/src/main/java/erp/auth/auth/repository/RefreshTokenStore.java) · [차단 키 생성과 삭제](https://github.com/Hyundai-Autoever-4th-ERP/erp-auth/blob/main/src/main/java/erp/auth/auth/repository/AccessBlocklistStore.java) · [Gateway의 차단 확인](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/api-gateway/src/main/java/erp/gateway/auth/AccessBlocklist.java)
 
 ## 같은 키를 두고 EXISTS는 되고 GET은 안 된다
 
@@ -41,7 +41,7 @@ Redis의 접근 제어 목록(ACL)은 계정마다 사용할 수 있는 명령�
 | `SET blocked:probe 1` | NOPERM | 차단 키를 만들 수 없다. |
 | `EXISTS refresh:probe` | NOPERM | 리프레시 토큰의 존재 여부도 알 수 없다. |
 
-마지막 줄에서 기대한 응답은 `NOPERM`(권한 없음)이다. 0이 돌아오면 키는 없지만 조회 자체는 허용된 셈이다. 그래서 [권한 테스트](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/ci/test-gateway-redis.sh)는 거절 응답까지 검사한다.
+마지막 줄에서 기대한 응답은 `NOPERM`(권한 없음)이다. 0이 돌아오면 키는 없지만 조회 자체는 허용된 셈이다. 그래서 [권한 테스트](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/ci/gateway/test-gateway-redis.sh)는 거절 응답까지 검사한다.
 
 ## Blue와 Green은 어디에 연결할까?
 
@@ -57,7 +57,7 @@ flowchart LR
 <summary>운영자용 · 두 슬롯의 연결 설정과 최초 적용 시 주의점</summary>
 
 - 두 Gateway 슬롯은 [네트워크를 공유](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/compose.blue-green.yaml#L7-L11)한다. 그래서 `gateway-cache`를 [공유 컨테이너](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/compose.blue-green.yaml#L48-L54)에 연결한다.
-- [배포 준비 스크립트](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/deploy/prepare-gateway-redis.sh)는 `GATEWAY_REDIS_PASSWORD`가 없을 때만 생성한다. Auth와 같은 비밀번호를 쓰면 중단한다. 기존 데이터 볼륨을 유지한 채 Redis 컨테이너를 다시 만들기 때문에 최초 적용 시 연결이 잠시 끊길 수 있다.
+- [배포 준비 스크립트](https://github.com/Hyundai-Autoever-4th-ERP/infra/blob/main/deploy/bootstrap/prepare-gateway-redis.sh)는 `GATEWAY_REDIS_PASSWORD`가 없을 때만 생성한다. Auth와 같은 비밀번호를 쓰면 중단한다. 기존 데이터 볼륨을 유지한 채 Redis 컨테이너를 다시 만들기 때문에 최초 적용 시 연결이 잠시 끊길 수 있다.
 - Gateway에만 제한된 권한을 적용했다. Auth는 기존 `default` 계정의 넓은 권한을 유지한다. Auth 권한을 줄이려면 토큰 재발급에 쓰는 명령도 점검해야 한다.
 
 </details>
