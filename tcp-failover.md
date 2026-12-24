@@ -1,6 +1,6 @@
 # 알림 연결이 끊기면 로그인도 풀릴까?
 
-지점 직원이 발주 승인을 기다리며 알림함을 열어 뒀다. 그 사이 [라우터가 LB 1로 가는 길을 지웠다](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/active-active-routing). 옆자리 직원은 같은 주소로 잘 접속하는데 내 알림만 한동안 조용하다.
+지점 직원이 발주 승인을 기다리며 알림함을 열어 뒀다고 가정하자. 그사이 [라우터가 LB 1로 가는 길을 지웠다](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/active-active-routing). 옆자리 직원은 같은 주소로 잘 접속하는데 내 알림만 한동안 조용하다.
 
 알림함을 새로 열었더니 비밀번호를 묻지 않고 승인 알림도 보였다. **그렇다면 무엇이 끊겼고, 무엇이 남아 있었을까?**
 
