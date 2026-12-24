@@ -8,6 +8,14 @@
 2. [부품 조회와 배포 흐름](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/infrastructure-walkthrough)
 3. [계정 정지 후 내 정보 조회](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gateway-suspended-account)
 
+**멘토링에서 이어진 질문들**
+
+1. [로그인 한 번과 인증 서버 세 대](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/sso-login-flow)
+2. [VIP와 로드밸런서 장애 전환](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/load-balancer-failover)
+3. [여러 로드밸런서로 가는 길](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/active-active-routing)
+4. [TCP 재전송과 알림 재연결](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/tcp-failover)
+5. [주문 중복과 Redis 분산 락](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/idempotency-and-locks)
+
 **업무 시나리오 테스트**
 
 - [통합·인수 테스트 결과](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/integration-acceptance-test)

@@ -14,6 +14,18 @@
 2. **[부품 조회와 배포 흐름](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/infrastructure-walkthrough)** — 같은 주소로 들어오는 요청을 새 버전으로 넘기는 과정을 따라간다.
 3. **[계정 정지 후 내 정보 조회](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/gateway-suspended-account)** — 계정을 정지해도 내 정보가 계속 보였던 이유를 살펴본다.
 
+## 멘토링에서 이어진 질문들
+
+로그인 한 건이 어느 서버로 가는지부터 따라갔다. 서버를 한 대씩 꺼 본다고 가정하니 마지막에는 같은 주문이 두 번 저장되는지까지 질문이 이어졌다. 각 글에서 설명용 예시와 현대파츠에서 확인한 결과를 구분했다.
+
+| 글 | 이 글에서 다루는 질문 |
+| --- | --- |
+| [로그인 한 번과 인증 서버 세 대](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/sso-login-flow) | 한 번 로그인하면 다른 서비스도 어떻게 알아볼까? Apache와 WAS, Redis, GitLab은 각각 언제 등장할까? |
+| [VIP와 로드밸런서 장애 전환](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/load-balancer-failover) | 상대가 꺼졌을 때와 신호만 끊겼을 때를 어떻게 구분할까? 두 대가 다 살아 있으면 누가 결정할까? |
+| [여러 로드밸런서로 가는 길](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/active-active-routing) | 세 대가 모두 요청을 받는다면 맨 앞에 또 한 대를 둬야 할까? 같은 IP로 오는 연결은 누가 나눌까? |
+| [TCP 재전송과 알림 재연결](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/tcp-failover) | 알림 연결이 끊기면 로그인도 풀릴까? 102번 데이터를 다시 보내면 두 번 처리될까? |
+| [주문 중복과 Redis 분산 락](https://github.com/Hyundai-Autoever-4th-ERP/infra/wiki/idempotency-and-locks) | 두 서버가 같은 주문을 동시에 받으면 어떻게 할까? DB에서 중복을 막는데 왜 작업을 잠글까? |
+
 ## 업무 시나리오 테스트
 
 | 문서 | 진행 상태 | 주요 내용 |
